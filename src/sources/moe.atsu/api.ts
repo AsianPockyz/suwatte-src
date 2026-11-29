@@ -30,7 +30,6 @@ import {
   CONTENT_URL_REGEX,
   DEFAULT_ALLOWED_CONTENT_RATINGS,
   DEFAULT_ENABLED_FORMATS,
-  DEFAULT_HEADERS,
   DEFAULT_PAGE_SIZE,
   FALLBACK_COVER_URL,
   getApiHeadersForMode,
@@ -43,9 +42,11 @@ import {
   SEARCH_ENDPOINT,
 } from "./constants.js";
 import {
+  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   normalizeFormatToken,
+  registerPreferencesInvalidationListener,
 } from "./preferences.js";
 import type {
   AtsuAllChaptersResponse,
@@ -214,6 +215,7 @@ function resolveHomeEndpoint(params: ExploreParams): string | undefined {
 
 const MANGA_CACHE_TTL_MS = 10_000;
 const MANGA_CACHE_MAX_ENTRIES = 10;
+const PAGE_CACHE_MAX_ENTRIES = 32;
 
 const GENRE_LOOKUP = new Map<string, string>(
   ATSU_GENRES.map((g) => [g.id, g.title])
@@ -1505,6 +1507,11 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
   );
 }
 
+interface CachedChapterPages {
+  readonly fetchedAt: number;
+  readonly pages: ChapterPage[];
+}
+
 export class AtsuApiClient {
   public readonly client: NetworkClient;
   private readonly mangaCache = new Map<string, CachedMangaBundle>();
@@ -1512,8 +1519,13 @@ export class AtsuApiClient {
     string,
     Promise<CachedMangaBundle>
   >();
+  private readonly pageCache = new Map<string, CachedChapterPages>();
 
   constructor(client?: NetworkClient) {
+    registerPreferencesInvalidationListener(() => {
+      this.clearChapterPageCache();
+    });
+
     if (client) {
       this.client = client;
       return;
@@ -1524,16 +1536,9 @@ export class AtsuApiClient {
       .setTimeout(20000)
       .setMaxRetries(2);
 
-    for (const [key, value] of Object.entries(DEFAULT_HEADERS)) {
-      builder.addHeader(key, value);
-    }
-
     builder.addRequestInterceptor(async (request: NetworkRequest) => {
       const mode = await getConnectionBrowsingMode();
-      request.headers = {
-        ...(request.headers ?? {}),
-        ...getApiHeadersForMode(mode),
-      };
+      request.headers = getApiHeadersForMode(mode);
       return request;
     });
 
@@ -1545,6 +1550,10 @@ export class AtsuApiClient {
     });
 
     this.client = builder.build();
+  }
+
+  public clearChapterPageCache(): void {
+    this.pageCache.clear();
   }
 
   private async getJson<T>(
@@ -2471,7 +2480,8 @@ export class AtsuApiClient {
   }
 
   /**
-   * Retrieves ordered chapter page URLs from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`.
+   * Retrieves ordered chapter page URLs from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`,
+   * using the configurable in-memory TTL cache buffer when enabled.
    */
   public async fetchChapterPages(
     mangaId: string,
@@ -2481,6 +2491,18 @@ export class AtsuApiClient {
     const cleanChapterId = String(chapterId ?? "").trim();
     if (!cleanChapterId) {
       throw new Error("Chapter ID cannot be empty.");
+    }
+
+    const cacheKey = `${cleanMangaId}:${cleanChapterId}`;
+    const ttlMs = await getChapterCacheBufferDurationMs();
+    if (ttlMs > 0) {
+      const cached = this.pageCache.get(cacheKey);
+      if (cached && Date.now() - cached.fetchedAt < ttlMs) {
+        return cached.pages;
+      }
+      if (cached) {
+        this.pageCache.delete(cacheKey);
+      }
     }
 
     const [prefs, response] = await Promise.all([
@@ -2525,6 +2547,22 @@ export class AtsuApiClient {
           origin: ORIGIN_URL,
         },
       };
+    }
+
+    const activeTtlMs = await getChapterCacheBufferDurationMs();
+    if (activeTtlMs > 0) {
+      if (this.pageCache.has(cacheKey)) {
+        this.pageCache.delete(cacheKey);
+      } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
+        const oldestKey = this.pageCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.pageCache.delete(oldestKey);
+        }
+      }
+      this.pageCache.set(cacheKey, {
+        fetchedAt: Date.now(),
+        pages: result,
+      });
     }
 
     return result;

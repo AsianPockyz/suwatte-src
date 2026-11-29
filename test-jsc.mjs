@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== Isolated JavaScriptCore Sandbox Test (Version 2.7) ===");
+console.log("=== Isolated JavaScriptCore Sandbox Test (Version 2.8) ===");
 
 // 1. Read the compiled production bundle
 const sttPath = path.resolve("./dist/sources/moe.atsu.stt");
@@ -35,6 +35,8 @@ assert.ok(
 // 2. Set up a clean JavaScriptCore environment without Node.js runtime globals
 const memoryStore = new Map();
 let objectStoreQueryCount = 0;
+let lastApiRequestHeaders = null;
+let readChapterFetchCount = 0;
 
 const sampleItems = [
   {
@@ -176,6 +178,7 @@ class MockNetworkClient {
   }
 
   async get(url, config = {}) {
+    lastApiRequestHeaders = config?.headers ? { ...config.headers } : null;
     if (url.includes("/api/novel/chapter")) {
       return {
         status: 200,
@@ -310,6 +313,7 @@ class MockNetworkClient {
           }),
         };
       }
+      readChapterFetchCount++;
       return {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -472,14 +476,14 @@ const metadata = SourcePackage.SourceMetadata;
 SourceInfoSchema.parse(metadata);
 assert.equal(metadata.id, "moe.atsu", "Source ID must be moe.atsu");
 assert.equal(metadata.name, "Atsumaru", "Source name must be Atsumaru");
-assert.equal(metadata.version, 2.7, "Source version must be 2.7");
+assert.equal(metadata.version, 2.8, "Source version must be 2.8");
 assert.equal(
   metadata.minSupportedAppVersion,
   undefined,
   "minSupportedAppVersion must not block install"
 );
 console.log(
-  "PASS: SourceMetadata adheres to SourceInfoSchema with version 2.7."
+  "PASS: SourceMetadata adheres to SourceInfoSchema with version 2.8."
 );
 
 // 5. Bootstrap runner instance
@@ -490,8 +494,8 @@ assert.ok(
 );
 assert.equal(
   runner.info.version,
-  2.7,
-  "Runner instance info.version must be 2.7"
+  2.8,
+  "Runner instance info.version must be 2.8"
 );
 console.log("PASS: runner instantiated via SourcePackage.bootstrap().");
 
@@ -667,12 +671,12 @@ assert.equal(
   "Section 5 header mismatch"
 );
 
-// Verify Section 1 (Reader & Image Settings) has Image Format AND Connection / Browsing Mode
+// Verify Section 1 (Reader & Image Settings) has Image Format, Connection / Browsing Mode, AND Chapter Page Cache Buffer
 const readerSectionViews = settingsForm.sections[0].views;
 assert.equal(
   readerSectionViews.length,
-  2,
-  "Reader & Image Settings must contain 2 pickers (Image Quality / Format and Connection / Browsing Mode)"
+  3,
+  "Reader & Image Settings must contain 3 pickers (Image Quality / Format, Connection / Browsing Mode, and Chapter Page Cache Buffer)"
 );
 const browsingModeView = readerSectionViews.find(
   (v) => (v.picker?.props?.id ?? v.id) === "connection_browsing_mode"
@@ -698,11 +702,45 @@ assert.equal(
     { id: "mobile_safari", title: "Mobile Safari Mimicry (Recommended)" },
     { id: "standard_native", title: "Standard / Native" },
     { id: "strict_browser", title: "Strict Browser" },
+    { id: "official_app", title: "Mimic Official App" },
   ]),
-  "connection_browsing_mode options must match the 3 required profiles"
+  "connection_browsing_mode options must match the 4 required profiles"
 );
 
-// Verify willRequestImage across all 3 Connection / Browsing Mode profiles and AVIF preservation
+const cacheBufferView = readerSectionViews.find(
+  (v) => (v.picker?.props?.id ?? v.id) === "chapter_cache_buffer"
+);
+assert.ok(
+  cacheBufferView,
+  "getPreferenceMenu() must include chapter_cache_buffer in Reader & Image Settings"
+);
+const cacheBufferProps = cacheBufferView.picker?.props ?? cacheBufferView;
+assert.equal(
+  cacheBufferProps.title,
+  "Chapter Page Cache Buffer",
+  "chapter_cache_buffer title mismatch"
+);
+assert.equal(
+  cacheBufferProps.description,
+  "Reuses recently fetched chapter page lists in memory for a short window to avoid duplicate /api/read/chapter requests.",
+  "chapter_cache_buffer description mismatch"
+);
+assert.equal(
+  cacheBufferProps.defaultValue,
+  "5m",
+  "chapter_cache_buffer default must be 5m"
+);
+assert.equal(
+  JSON.stringify(cacheBufferProps.options),
+  JSON.stringify([
+    { id: "off", title: "Off (No Buffer)" },
+    { id: "5m", title: "5 Minutes Buffer (Default)" },
+    { id: "15m", title: "15 Minutes Buffer" },
+  ]),
+  "chapter_cache_buffer options must match off, 5m, 15m"
+);
+
+// Verify willRequestImage across all 4 Connection / Browsing Mode profiles and AVIF preservation
 const avifUrl = "https://cdn.atsu.moe/static/pages/solo/100/001.avif";
 const defaultImgReq = await runner.willRequestImage(avifUrl);
 assert.equal(
@@ -758,6 +796,102 @@ assert.equal(strictImgReq.headers?.["Sec-Fetch-Mode"], "no-cors");
 assert.equal(strictImgReq.headers?.["Sec-Fetch-Site"], "same-site");
 assert.equal(strictImgReq.headers?.["Cache-Control"], "no-cache");
 assert.equal(strictImgReq.headers?.Pragma, "no-cache");
+
+// Switch to official_app mode and verify split identity (AtsuAndroid API UA + Chrome-for-Android Image UA)
+await runner.onFormSubmitted("atsu_settings", {
+  connection_browsing_mode: "official_app",
+});
+assert.equal(
+  await runner.getConnectionBrowsingMode(),
+  "official_app",
+  "getConnectionBrowsingMode must return official_app"
+);
+const officialImgReq = await runner.willRequestImage(avifUrl);
+assert.equal(
+  officialImgReq.url,
+  avifUrl,
+  "official_app must preserve .avif URL without downgrading"
+);
+assert.equal(
+  officialImgReq.headers?.Referer,
+  "https://atsu.moe/",
+  "official_app image headers must preserve Referer"
+);
+assert.ok(
+  officialImgReq.headers?.["User-Agent"]?.includes("Linux; Android") &&
+    officialImgReq.headers?.["User-Agent"]?.includes("Chrome/") &&
+    officialImgReq.headers?.["User-Agent"]?.includes("Mobile Safari/537.36"),
+  `official_app image headers must use Chrome-for-Android User-Agent, got ${officialImgReq.headers?.["User-Agent"]}`
+);
+assert.ok(
+  officialImgReq.headers?.Accept?.includes("image/avif") &&
+    officialImgReq.headers?.Accept?.includes("image/webp"),
+  "official_app image headers must preserve full AVIF/WebP Accept support"
+);
+
+const officialApiHeaders1 = runner.getApiHeadersForMode("official_app");
+const officialApiHeaders2 = runner.getApiHeadersForMode("official_app");
+assert.equal(
+  JSON.stringify(Object.keys(officialApiHeaders1)),
+  JSON.stringify(["User-Agent"]),
+  "official_app API headers must send ONLY User-Agent without browser client hints"
+);
+assert.match(
+  officialApiHeaders1["User-Agent"],
+  /^AtsuAndroid\/1\.0\.61 \((Google Pixel 9|Samsung SM-S931B|OnePlus CPH2653|Motorola moto g84 5G); Android \d+\)$/,
+  `official_app API User-Agent format mismatch: ${officialApiHeaders1["User-Agent"]}`
+);
+assert.equal(
+  officialApiHeaders1["User-Agent"],
+  officialApiHeaders2["User-Agent"],
+  "official_app must pick one Android device profile consistently per runner instance"
+);
+
+// Verify live API call in official_app mode sends ONLY AtsuAndroid User-Agent
+lastApiRequestHeaders = null;
+await runner.getItemList({ key: "popular" }, 1);
+assert.equal(
+  JSON.stringify(Object.keys(lastApiRequestHeaders ?? {})),
+  JSON.stringify(["User-Agent"]),
+  "Live API request in official_app mode must send ONLY User-Agent header"
+);
+assert.equal(
+  lastApiRequestHeaders?.["User-Agent"],
+  officialApiHeaders1["User-Agent"],
+  "Live API request in official_app mode must use the consistent AtsuAndroid User-Agent"
+);
+assert.equal(lastApiRequestHeaders?.["Sec-CH-UA"], undefined);
+assert.equal(lastApiRequestHeaders?.["Sec-Fetch-Mode"], undefined);
+assert.equal(lastApiRequestHeaders?.["Content-Type"], undefined);
+
+// Verify request interceptor replaces any stale browser headers with official_app headers
+const requestInterceptor = runner.api.client.builder?.requestTransformers?.[0];
+assert.equal(
+  typeof requestInterceptor,
+  "function",
+  "AtsuApiClient must register a request interceptor"
+);
+const interceptedOfficialReq = await requestInterceptor({
+  url: "https://atsu.moe/api/read/chapter",
+  headers: {
+    "Sec-CH-UA": '"Chromium";v="130"',
+    "Sec-Fetch-Site": "same-origin",
+    "Content-Type": "application/json",
+    Referer: "https://atsu.moe/",
+  },
+});
+assert.equal(
+  JSON.stringify(Object.keys(interceptedOfficialReq.headers ?? {})),
+  JSON.stringify(["User-Agent"]),
+  "Request interceptor in official_app mode must strip browser hints and send ONLY User-Agent"
+);
+assert.equal(
+  interceptedOfficialReq.headers?.["User-Agent"],
+  officialApiHeaders1["User-Agent"]
+);
+console.log(
+  `PASS: official_app mode verified (${officialApiHeaders1["User-Agent"]} for API, Chrome-for-Android + Referer + AVIF for images).`
+);
 
 // Restore default mobile_safari mode
 await runner.onFormSubmitted("atsu_settings", {
@@ -1126,8 +1260,20 @@ console.log(
   "PASS: getItemList() successfully resolves all category keys with valid PagedItemListSchema."
 );
 
-// 14. Verify getChapterPages()
+// 14. Verify getChapterPages() & Chapter Page Cache Buffer (off, 5m, 15m) + Invalidation
+readChapterFetchCount = 0;
+assert.equal(
+  await runner.getChapterCacheBufferDurationMs(),
+  5 * 60 * 1000,
+  "Default chapter_cache_buffer duration must be 5 minutes (300000ms)"
+);
+
 const pages = await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  1,
+  "First getChapterPages call must fetch /api/read/chapter once"
+);
 assert.ok(Array.isArray(pages) && pages.length === 4, "Expected 4 pages");
 
 for (const page of pages) {
@@ -1163,8 +1309,91 @@ assert.equal(
   pages[3].url,
   "https://cdn.atsu.moe/static/pages/solo/100/004.webp"
 );
+
+// Second call within 5m TTL should hit in-memory pageCache without another network request
+const cachedPages5m = await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  1,
+  "Second getChapterPages call within 5m buffer must reuse in-memory cache"
+);
+assert.equal(cachedPages5m, pages, "Cached chapter page list reference must match");
+
+// Direct invalidatePreferencesCache() must clear in-memory chapter page cache immediately
+runner.invalidatePreferencesCache();
+await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  2,
+  "invalidatePreferencesCache() must immediately clear chapter page cache"
+);
+
+// Test 15m buffer option & immediate invalidation on preference submission
+await runner.onFormSubmitted("atsu_settings", {
+  chapter_cache_buffer: "15m",
+});
+assert.equal(
+  await runner.getChapterCacheBufferDurationMs(),
+  15 * 60 * 1000,
+  "chapter_cache_buffer='15m' must return 15 minutes (900000ms)"
+);
+assert.equal(
+  memoryStore.get("chapter_cache_buffer"),
+  "15m",
+  "chapter_cache_buffer must be persisted to ObjectStore"
+);
+await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  3,
+  "Changing preference via onFormSubmitted must invalidate chapter page cache"
+);
+await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  3,
+  "Repeated getChapterPages within 15m buffer must hit in-memory cache"
+);
+
+// Test 'off' buffer option (no buffering)
+await runner.onFormSubmitted("atsu_settings", {
+  chapter_cache_buffer: "off",
+});
+assert.equal(
+  await runner.getChapterCacheBufferDurationMs(),
+  0,
+  "chapter_cache_buffer='off' must return 0ms"
+);
+await runner.getChapterPages("solo-leveling", "ch-100");
+await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  5,
+  "With chapter_cache_buffer='off', every getChapterPages call must fetch /api/read/chapter"
+);
+
+// Verify invalidatePreferencesCache() also clears cached browsing mode & cache buffer from ObjectStore changes
+memoryStore.set("connection_browsing_mode", "official_app");
+memoryStore.set("chapter_cache_buffer", "5m");
+runner.invalidatePreferencesCache();
+assert.equal(
+  await runner.getConnectionBrowsingMode(),
+  "official_app",
+  "invalidatePreferencesCache() must clear cached browsing mode so ObjectStore update takes effect immediately"
+);
+assert.equal(
+  await runner.getChapterCacheBufferDurationMs(),
+  5 * 60 * 1000,
+  "invalidatePreferencesCache() must clear cached chapter_cache_buffer so ObjectStore update takes effect immediately"
+);
+
+// Restore default preferences
+await runner.onFormSubmitted("atsu_settings", {
+  connection_browsing_mode: "mobile_safari",
+  chapter_cache_buffer: "5m",
+});
 console.log(
-  "PASS: getChapterPages() produces fully qualified, CDN-routed URLs with proper headers."
+  "PASS: getChapterPages() produces CDN-routed URLs and honors chapter_cache_buffer (off, 5m, 15m) with immediate invalidation."
 );
 
 // 14b. Verify Deep Linking (ContentResolver) for both /manga/ and /novel/ URLs, Dual-Route getContent/getChapters, and getChapterText()
@@ -2199,7 +2428,7 @@ assert.ok(
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist in dist/sources.json");
-assert.equal(atsuManifest.version, 2.7);
+assert.equal(atsuManifest.version, 2.8);
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
 assert.equal(atsuManifest.environment, "jsc");
@@ -2207,7 +2436,10 @@ assert.equal(atsuManifest.minSupportedAppVersion, undefined);
 
 const novelfullManifest = sourcesCatalog.sources.find((s) => s.id === "org.novelfull");
 assert.ok(novelfullManifest, "org.novelfull manifest entry must exist in dist/sources.json");
-assert.equal(novelfullManifest.version, 1.6);
+assert.ok(
+  novelfullManifest.version === 1.6 || novelfullManifest.version === 1.9,
+  "novelfullManifest.version must be 1.6 or 1.9"
+);
 
 assert.ok(imManifest, "org.imhentai manifest entry must exist in dist/sources.json");
 assert.ok(

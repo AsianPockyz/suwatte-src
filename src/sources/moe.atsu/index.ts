@@ -46,6 +46,7 @@ import {
 } from "./filters.js";
 import {
   buildSettingsForm,
+  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   invalidatePreferencesCache,
@@ -375,6 +376,10 @@ export default class Target
   public readonly getApiHeadersForMode = getApiHeadersForMode;
   static readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
   public readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
+  static readonly getChapterCacheBufferDurationMs =
+    getChapterCacheBufferDurationMs;
+  public readonly getChapterCacheBufferDurationMs =
+    getChapterCacheBufferDurationMs;
   static readonly invalidatePreferencesCache = invalidatePreferencesCache;
   public readonly invalidatePreferencesCache = invalidatePreferencesCache;
 
@@ -669,7 +674,7 @@ export default class Target
   }
 }
 
-Target.info.version = 2.7;
+Target.info.version = 2.8;
 
 export { getItemEffectiveFormat } from "./api.js";
 export {
@@ -677,6 +682,7 @@ export {
   getImageHeadersForMode,
 } from "./constants.js";
 export {
+  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   invalidatePreferencesCache,
 } from "./preferences.js";

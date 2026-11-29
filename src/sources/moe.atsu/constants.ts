@@ -1,8 +1,11 @@
-import type { ConnectionBrowsingMode } from "./types.js";
+import type {
+  ChapterCacheBufferOption,
+  ConnectionBrowsingMode,
+} from "./types.js";
 
 export const SOURCE_ID = "moe.atsu";
 export const SOURCE_NAME = "Atsumaru";
-export const SOURCE_VERSION = 2.7;
+export const SOURCE_VERSION = 2.8;
 
 export const BASE_URL = "https://atsu.moe";
 export const API_BASE = "https://atsu.moe/api";
@@ -32,7 +35,74 @@ export const CONNECTION_BROWSING_MODE_OPTIONS = [
   { id: "mobile_safari", title: "Mobile Safari Mimicry (Recommended)" },
   { id: "standard_native", title: "Standard / Native" },
   { id: "strict_browser", title: "Strict Browser" },
+  { id: "official_app", title: "Mimic Official App" },
 ] as const;
+
+export const DEFAULT_CHAPTER_CACHE_BUFFER: ChapterCacheBufferOption = "5m";
+
+export const CHAPTER_CACHE_BUFFER_OPTIONS = [
+  { id: "off", title: "Off (No Buffer)" },
+  { id: "5m", title: "5 Minutes Buffer (Default)" },
+  { id: "15m", title: "15 Minutes Buffer" },
+] as const;
+
+export const CHAPTER_CACHE_BUFFER_DURATION_MS: Readonly<
+  Record<ChapterCacheBufferOption, number>
+> = Object.freeze({
+  off: 0,
+  "5m": 5 * 60 * 1000,
+  "15m": 15 * 60 * 1000,
+});
+
+export interface AndroidDeviceProfile {
+  readonly manufacturer: string;
+  readonly model: string;
+  readonly release: string;
+}
+
+export const OFFICIAL_APP_VERSION = "1.0.61";
+
+export const OFFICIAL_APP_DEVICE_PROFILES: readonly AndroidDeviceProfile[] =
+  Object.freeze([
+    Object.freeze({ manufacturer: "Google", model: "Pixel 9", release: "15" }),
+    Object.freeze({ manufacturer: "Samsung", model: "SM-S931B", release: "15" }),
+    Object.freeze({ manufacturer: "OnePlus", model: "CPH2653", release: "15" }),
+    Object.freeze({
+      manufacturer: "Motorola",
+      model: "moto g84 5G",
+      release: "14",
+    }),
+  ]);
+
+export function formatOfficialAppUserAgent(
+  profile: AndroidDeviceProfile
+): string {
+  return `AtsuAndroid/${OFFICIAL_APP_VERSION} (${profile.manufacturer} ${profile.model}; Android ${profile.release})`;
+}
+
+export const SELECTED_OFFICIAL_APP_DEVICE: AndroidDeviceProfile =
+  OFFICIAL_APP_DEVICE_PROFILES[
+    Math.floor(Math.random() * OFFICIAL_APP_DEVICE_PROFILES.length)
+  ] ?? OFFICIAL_APP_DEVICE_PROFILES[0]!;
+
+export const OFFICIAL_APP_API_USER_AGENT = formatOfficialAppUserAgent(
+  SELECTED_OFFICIAL_APP_DEVICE
+);
+
+export const OFFICIAL_APP_IMAGE_USER_AGENT =
+  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36";
+
+export const OFFICIAL_APP_API_HEADERS: Readonly<Record<string, string>> =
+  Object.freeze({
+    "User-Agent": OFFICIAL_APP_API_USER_AGENT,
+  });
+
+export const OFFICIAL_APP_IMAGE_HEADERS: Readonly<Record<string, string>> =
+  Object.freeze({
+    "User-Agent": OFFICIAL_APP_IMAGE_USER_AGENT,
+    Referer: REFERER_URL,
+    Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+  });
 
 export const MOBILE_SAFARI_IMAGE_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
@@ -93,10 +163,30 @@ export const STRICT_BROWSER_API_HEADERS: Readonly<Record<string, string>> =
 export function normalizeConnectionBrowsingMode(
   raw: unknown
 ): ConnectionBrowsingMode {
-  if (raw === "standard_native" || raw === "strict_browser" || raw === "mobile_safari") {
+  if (
+    raw === "standard_native" ||
+    raw === "strict_browser" ||
+    raw === "mobile_safari" ||
+    raw === "official_app"
+  ) {
     return raw;
   }
   return DEFAULT_CONNECTION_BROWSING_MODE;
+}
+
+export function normalizeChapterCacheBuffer(
+  raw: unknown
+): ChapterCacheBufferOption {
+  if (raw === "off" || raw === "5m" || raw === "15m") {
+    return raw;
+  }
+  return DEFAULT_CHAPTER_CACHE_BUFFER;
+}
+
+export function getChapterCacheBufferMs(
+  option?: ChapterCacheBufferOption | string | null
+): number {
+  return CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
 }
 
 export function getImageHeadersForMode(
@@ -107,6 +197,8 @@ export function getImageHeadersForMode(
       return { ...STANDARD_NATIVE_IMAGE_HEADERS };
     case "strict_browser":
       return { ...STRICT_BROWSER_IMAGE_HEADERS };
+    case "official_app":
+      return { ...OFFICIAL_APP_IMAGE_HEADERS };
     case "mobile_safari":
     default:
       return { ...MOBILE_SAFARI_IMAGE_HEADERS };
@@ -121,6 +213,8 @@ export function getApiHeadersForMode(
       return { ...STANDARD_NATIVE_API_HEADERS };
     case "strict_browser":
       return { ...STRICT_BROWSER_API_HEADERS };
+    case "official_app":
+      return { ...OFFICIAL_APP_API_HEADERS };
     case "mobile_safari":
     default:
       return { ...MOBILE_SAFARI_API_HEADERS };
@@ -144,6 +238,7 @@ export const PAGE_IMAGE_HEADERS: Readonly<Record<string, string>> =
 export const PREF_KEYS = {
   IMAGE_FORMAT: "atsu_pref_image_format",
   CONNECTION_BROWSING_MODE: "connection_browsing_mode",
+  CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
   DEDUPLICATE_CHAPTERS: "atsu_pref_deduplicate_chapters",
   SCANLATOR_WHITELIST: "atsu_pref_scanlator_whitelist",
   SHOW_NSFW: "atsu_pref_show_nsfw",

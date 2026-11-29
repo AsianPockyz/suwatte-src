@@ -238,11 +238,15 @@ export type ImageQualityFormat = "webp" | "original";
 export type ConnectionBrowsingMode =
   | "mobile_safari"
   | "standard_native"
-  | "strict_browser";
+  | "strict_browser"
+  | "official_app";
+
+export type ChapterCacheBufferOption = "off" | "5m" | "15m";
 
 export interface AtsuUserPreferences {
   imageFormat: ImageQualityFormat;
   connectionBrowsingMode?: ConnectionBrowsingMode;
+  chapterCacheBuffer?: ChapterCacheBufferOption;
   deduplicateChapters: boolean;
   scanlatorWhitelist: string[];
   showNsfw: boolean;
