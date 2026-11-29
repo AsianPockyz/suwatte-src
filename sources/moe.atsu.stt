@@ -821,7 +821,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.ATSU_THEMES = exports.ATSU_GENRES = exports.IMAGE_FORMAT_OPTIONS = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.PAGE_IMAGE_HEADERS = exports.WEBP_ACCEPT_HEADER = exports.IMAGE_HEADERS = exports.DEFAULT_HEADERS = exports.STANDARD_HEADERS = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.OFFICIAL_APP_IMAGE_HEADERS = exports.OFFICIAL_APP_API_HEADERS = exports.OFFICIAL_APP_IMAGE_USER_AGENT = exports.OFFICIAL_APP_API_USER_AGENT = exports.SELECTED_OFFICIAL_APP_DEVICE = exports.OFFICIAL_APP_DEVICE_PROFILES = exports.OFFICIAL_APP_VERSION = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CONTENT_URL_REGEX = exports.NOVEL_URL_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CDN_STATIC_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.ATSU_THEMES = exports.ATSU_GENRES = exports.IMAGE_FORMAT_OPTIONS = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.PAGE_IMAGE_HEADERS = exports.IMAGE_HEADERS = exports.DEFAULT_HEADERS = exports.STANDARD_HEADERS = exports.WEBP_ACCEPT_HEADER = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.OFFICIAL_APP_IMAGE_HEADERS = exports.OFFICIAL_APP_API_HEADERS = exports.OFFICIAL_APP_IMAGE_USER_AGENT = exports.OFFICIAL_APP_API_USER_AGENT = exports.SELECTED_OFFICIAL_APP_DEVICE = exports.OFFICIAL_APP_DEVICE_PROFILES = exports.OFFICIAL_APP_VERSION = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CONTENT_URL_REGEX = exports.NOVEL_URL_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CDN_STATIC_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
       exports.ATSU_SORT_OPTIONS = exports.ATSU_STATUSES = exports.ATSU_FORMATS = void 0;
       exports.formatOfficialAppUserAgent = formatOfficialAppUserAgent;
       exports.normalizeConnectionBrowsingMode = normalizeConnectionBrowsingMode;
@@ -831,7 +831,7 @@ var SourcePackage = (() => {
       exports.getApiHeadersForMode = getApiHeadersForMode;
       exports.SOURCE_ID = "moe.atsu";
       exports.SOURCE_NAME = "Atsumaru";
-      exports.SOURCE_VERSION = 2.8;
+      exports.SOURCE_VERSION = 2.9;
       exports.BASE_URL = "https://atsu.moe";
       exports.API_BASE = "https://atsu.moe/api";
       exports.SEARCH_ENDPOINT = `${exports.BASE_URL}/collections/manga/documents/search`;
@@ -893,7 +893,6 @@ var SourcePackage = (() => {
       exports.MOBILE_SAFARI_IMAGE_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
         Referer: exports.REFERER_URL,
-        Origin: exports.ORIGIN_URL,
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9"
       });
@@ -914,14 +913,11 @@ var SourcePackage = (() => {
       exports.STRICT_BROWSER_IMAGE_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
         Referer: exports.REFERER_URL,
-        Origin: exports.ORIGIN_URL,
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Sec-Fetch-Dest": "image",
         "Sec-Fetch-Mode": "no-cors",
-        "Sec-Fetch-Site": "same-site",
-        "Cache-Control": "no-cache",
-        Pragma: "no-cache"
+        "Sec-Fetch-Site": "same-site"
       });
       exports.STRICT_BROWSER_API_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
@@ -949,18 +945,29 @@ var SourcePackage = (() => {
       function getChapterCacheBufferMs(option) {
         return exports.CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
       }
-      function getImageHeadersForMode(mode) {
-        switch (normalizeConnectionBrowsingMode(mode)) {
-          case "standard_native":
-            return { ...exports.STANDARD_NATIVE_IMAGE_HEADERS };
+      exports.WEBP_ACCEPT_HEADER = "image/webp,image/apng,image/*,*/*;q=0.8";
+      function getImageHeadersForMode(mode, imageFormat) {
+        const normalizedMode = normalizeConnectionBrowsingMode(mode);
+        if (normalizedMode === "standard_native") {
+          return { ...exports.STANDARD_NATIVE_IMAGE_HEADERS };
+        }
+        let headers;
+        switch (normalizedMode) {
           case "strict_browser":
-            return { ...exports.STRICT_BROWSER_IMAGE_HEADERS };
+            headers = { ...exports.STRICT_BROWSER_IMAGE_HEADERS };
+            break;
           case "official_app":
-            return { ...exports.OFFICIAL_APP_IMAGE_HEADERS };
+            headers = { ...exports.OFFICIAL_APP_IMAGE_HEADERS };
+            break;
           case "mobile_safari":
           default:
-            return { ...exports.MOBILE_SAFARI_IMAGE_HEADERS };
+            headers = { ...exports.MOBILE_SAFARI_IMAGE_HEADERS };
+            break;
         }
+        if (imageFormat === "webp") {
+          headers.Accept = exports.WEBP_ACCEPT_HEADER;
+        }
+        return headers;
       }
       function getApiHeadersForMode(mode) {
         switch (normalizeConnectionBrowsingMode(mode)) {
@@ -978,7 +985,6 @@ var SourcePackage = (() => {
       exports.STANDARD_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
       exports.DEFAULT_HEADERS = exports.MOBILE_SAFARI_API_HEADERS;
       exports.IMAGE_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
-      exports.WEBP_ACCEPT_HEADER = "image/webp,image/apng,image/*,*/*;q=0.8";
       exports.PAGE_IMAGE_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
       exports.PREF_KEYS = {
         IMAGE_FORMAT: "atsu_pref_image_format",
@@ -1243,19 +1249,23 @@ var SourcePackage = (() => {
         id: opt.id,
         title: opt.title
       }));
-      var memoryPreferences = {
-        imageFormat: "webp",
-        connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
-        chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
-        deduplicateChapters: true,
-        scanlatorWhitelist: ["Asura", "Official"],
-        showNsfw: false,
-        contentRatings: [...constants_js_1.DEFAULT_ALLOWED_CONTENT_RATINGS],
-        excludedGenres: [],
-        excludedTags: [],
-        enabledFormats: [...constants_js_1.DEFAULT_ENABLED_FORMATS]
-      };
+      function createDefaultPreferences() {
+        return {
+          imageFormat: "webp",
+          connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
+          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
+          deduplicateChapters: true,
+          scanlatorWhitelist: ["Asura", "Official"],
+          showNsfw: false,
+          contentRatings: [...constants_js_1.DEFAULT_ALLOWED_CONTENT_RATINGS],
+          excludedGenres: [],
+          excludedTags: [],
+          enabledFormats: [...constants_js_1.DEFAULT_ENABLED_FORMATS]
+        };
+      }
+      var memoryPreferences = createDefaultPreferences();
       var isHydrated = false;
+      var hydrationGeneration = 0;
       var inflightHydration = null;
       var preferenceInvalidationListeners = /* @__PURE__ */ new Set();
       function registerPreferencesInvalidationListener(listener) {
@@ -1265,13 +1275,10 @@ var SourcePackage = (() => {
         };
       }
       function invalidatePreferencesCache() {
+        hydrationGeneration += 1;
         isHydrated = false;
         inflightHydration = null;
-        memoryPreferences = {
-          ...memoryPreferences,
-          connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
-          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
-        };
+        memoryPreferences = createDefaultPreferences();
         for (const listener of preferenceInvalidationListeners) {
           try {
             listener();
@@ -1424,12 +1431,15 @@ var SourcePackage = (() => {
         }
         return Array.from(unique);
       }
-      async function hydratePreferencesFromStore() {
+      async function hydratePreferencesFromStore(expectedGeneration) {
         var _a, _b, _c;
         if (!hasObjectStore()) {
-          isHydrated = true;
+          if (hydrationGeneration === expectedGeneration) {
+            isHydrated = true;
+          }
           return memoryPreferences;
         }
+        const defaults = createDefaultPreferences();
         try {
           const [storedFormat, storedBrowsingMode, storedChapterCacheBuffer, storedDedup, storedWhitelist, storedRatings, storedLegacyNsfw, storedExcludedGenres, storedExcludedTags, storedEnabledFormats] = await Promise.all([
             ObjectStore.string(constants_js_1.PREF_KEYS.IMAGE_FORMAT).catch(() => null),
@@ -1443,31 +1453,34 @@ var SourcePackage = (() => {
             ObjectStore.get(constants_js_1.PREF_KEYS.EXCLUDED_TAGS).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.ENABLED_FORMATS).catch(() => null)
           ]);
-          const imageFormat = storedFormat === "webp" || storedFormat === "original" ? storedFormat : memoryPreferences.imageFormat;
-          const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : (_a = memoryPreferences.connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
-          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : (_b = memoryPreferences.chapterCacheBuffer) != null ? _b : constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
-          let deduplicateChapters = memoryPreferences.deduplicateChapters;
+          if (hydrationGeneration !== expectedGeneration) {
+            return memoryPreferences;
+          }
+          const imageFormat = storedFormat === "webp" || storedFormat === "original" ? storedFormat : defaults.imageFormat;
+          const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : (_a = defaults.connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
+          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : (_b = defaults.chapterCacheBuffer) != null ? _b : constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
+          let deduplicateChapters = defaults.deduplicateChapters;
           if (typeof storedDedup === "boolean") {
             deduplicateChapters = storedDedup;
           } else if (typeof storedDedup === "string") {
             deduplicateChapters = storedDedup === "single" || storedDedup === "true";
           }
-          let scanlatorWhitelist = memoryPreferences.scanlatorWhitelist;
+          let scanlatorWhitelist = defaults.scanlatorWhitelist;
           if (typeof storedWhitelist === "string") {
             scanlatorWhitelist = parseScanlatorWhitelist(storedWhitelist);
           } else if (Array.isArray(storedWhitelist)) {
             scanlatorWhitelist = parseStringList(storedWhitelist);
           }
-          let contentRatings = memoryPreferences.contentRatings;
+          let contentRatings = defaults.contentRatings;
           const parsedRatings = parseStringList(storedRatings);
           if (parsedRatings.length > 0) {
             contentRatings = normalizeRatingsList(parsedRatings);
           } else if (storedLegacyNsfw === true) {
             contentRatings = [...constants_js_1.ALL_CONTENT_RATINGS];
           }
-          const excludedGenres = storedExcludedGenres !== null && storedExcludedGenres !== void 0 ? parseStringList(storedExcludedGenres) : memoryPreferences.excludedGenres;
-          const excludedTags = storedExcludedTags !== null && storedExcludedTags !== void 0 ? parseStringList(storedExcludedTags) : memoryPreferences.excludedTags;
-          let enabledFormats = (_c = memoryPreferences.enabledFormats) != null ? _c : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
+          const excludedGenres = storedExcludedGenres !== null && storedExcludedGenres !== void 0 ? parseStringList(storedExcludedGenres) : defaults.excludedGenres;
+          const excludedTags = storedExcludedTags !== null && storedExcludedTags !== void 0 ? parseStringList(storedExcludedTags) : defaults.excludedTags;
+          let enabledFormats = (_c = defaults.enabledFormats) != null ? _c : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
           if (storedEnabledFormats !== null && storedEnabledFormats !== void 0) {
             const parsedFormats = normalizeFormatsList(storedEnabledFormats);
             if (parsedFormats.length > 0) {
@@ -1489,6 +1502,9 @@ var SourcePackage = (() => {
           };
         } catch {
         }
+        if (hydrationGeneration !== expectedGeneration) {
+          return memoryPreferences;
+        }
         isHydrated = true;
         return memoryPreferences;
       }
@@ -1499,10 +1515,14 @@ var SourcePackage = (() => {
         if (inflightHydration) {
           return inflightHydration;
         }
-        inflightHydration = hydratePreferencesFromStore().finally(() => {
-          inflightHydration = null;
+        const expectedGeneration = hydrationGeneration;
+        const promise = hydratePreferencesFromStore(expectedGeneration).finally(() => {
+          if (inflightHydration === promise) {
+            inflightHydration = null;
+          }
         });
-        return inflightHydration;
+        inflightHydration = promise;
+        return promise;
       }
       async function getImageFormatPreference() {
         return (await getUserPreferences()).imageFormat;
@@ -1786,6 +1806,7 @@ var SourcePackage = (() => {
       exports.isNovelIdentifier = isNovelIdentifier;
       exports.isNovelSummary = isNovelSummary;
       exports.extractMangaId = extractMangaId;
+      exports.safeEncodeUrl = safeEncodeUrl;
       exports.resolveImageUrl = resolveImageUrl;
       exports.resolveMangaCover = resolveMangaCover;
       exports.resolveBannerUrl = resolveBannerUrl;
@@ -2001,10 +2022,18 @@ var SourcePackage = (() => {
         return "";
       }
       function isCloudflareBlocked(response) {
-        if (response.status !== 403 && response.status !== 503) {
+        if (response.status !== 403 && response.status !== 503 && response.status !== 429) {
           return false;
         }
-        return getHeader(response.headers, "cf-mitigated").toLowerCase().includes("challenge") || hasChallengeMarkers(response.data);
+        if (getHeader(response.headers, "cf-mitigated").toLowerCase().includes("challenge")) {
+          return true;
+        }
+        return (response.status === 403 || response.status === 503) && hasChallengeMarkers(response.data);
+      }
+      var CLOUDFLARE_HTTP_STATUS_REGEX = /\b(?:http|status(?:\s+code)?)\s*[:=]?\s*(?:403|503)\b/i;
+      function isCloudflareErrorMessage(message) {
+        const lower = message.toLowerCase();
+        return lower.includes("cloudflare") || lower.includes("cf-mitigated") || hasChallengeMarkers(message) || CLOUDFLARE_HTTP_STATUS_REGEX.test(message);
       }
       function getItemEffectiveFormat(item) {
         var _a;
@@ -2082,12 +2111,42 @@ var SourcePackage = (() => {
         }
         return trimmed.replace(/^\/+|\/+$/g, "").replace(/^(?:manga|novel)[:/]/i, "").trim();
       }
-      function safeEncodeUrl(url) {
-        try {
-          return encodeURI(decodeURI(url));
-        } catch {
-          return encodeURI(url);
+      var PERCENT_ESCAPE_TOKEN_REGEX = /(%[0-9A-Fa-f]{2})/g;
+      var CONTROL_CHAR_REGEX = /[\u0000-\u001f\u007f]/;
+      var EXPLICIT_SCHEME_REGEX = /^[a-z][a-z0-9+.-]*:/i;
+      function encodeUnescapedSegment(segment) {
+        var _a;
+        if (!segment)
+          return "";
+        const barePercentParts = segment.split("%");
+        for (let i = 0; i < barePercentParts.length; i++) {
+          barePercentParts[i] = encodeURI((_a = barePercentParts[i]) != null ? _a : "").replace(/\[/g, "%5B").replace(/\]/g, "%5D");
         }
+        return barePercentParts.join("%25");
+      }
+      function safeEncodeUrl(url) {
+        var _a;
+        const tokens = url.split(PERCENT_ESCAPE_TOKEN_REGEX);
+        let encoded = "";
+        for (let i = 0; i < tokens.length; i++) {
+          const token = (_a = tokens[i]) != null ? _a : "";
+          if (!token)
+            continue;
+          encoded += i % 2 === 1 ? token : encodeUnescapedSegment(token);
+        }
+        return encoded;
+      }
+      function hasValidHttpsHost(url) {
+        const authorityMatch = /^https:\/\/([^/?#\s]+)(?:[/?#]|$)/i.exec(url);
+        const authority = authorityMatch == null ? void 0 : authorityMatch[1];
+        if (!authority || authority.includes("@")) {
+          return false;
+        }
+        const host = authority.replace(/:\d+$/, "");
+        if (!host) {
+          return false;
+        }
+        return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host) || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host);
       }
       function resolveImageUrl(rawImage, imageFormat = "webp", fallback = constants_js_1.FALLBACK_COVER_URL) {
         var _a, _b, _c, _d, _e, _f;
@@ -2104,21 +2163,25 @@ var SourcePackage = (() => {
           return fallback;
         }
         let value = candidate.trim();
-        if (!value) {
+        if (!value || CONTROL_CHAR_REGEX.test(value)) {
           return fallback;
         }
-        if (value.startsWith("http")) {
+        if (/^https?:/i.test(value)) {
           value = value.replace(/^https?:\/\/https?:\/\//i, "https://").replace(/^(https?):\/{3,}/i, "$1://").replace(/^(https?):\/(?!\/)/i, "$1://");
         } else if (value.startsWith("//")) {
           value = `https:${value}`;
+        } else if (EXPLICIT_SCHEME_REGEX.test(value)) {
+          return fallback;
         }
-        if (value.startsWith("https://") || value.startsWith("http://") || /^https?:\/\//i.test(value)) {
-          const absolute = value.replace(/^http:\/\//i, "https://").replace(/^https:\/\/(?:www\.)?atsu\.moe\/static\//i, `${constants_js_1.CDN_STATIC_BASE}/`);
-          const encoded = safeEncodeUrl(absolute);
-          return encoded.length >= 10 ? encoded : fallback;
+        if (/^https?:\/\//i.test(value)) {
+          const absolute = value.replace(/^https?:\/\//i, "https://").replace(/^https:\/\/(?:www\.)?atsu\.moe\/static\//i, `${constants_js_1.CDN_STATIC_BASE}/`);
+          if (!hasValidHttpsHost(absolute)) {
+            return fallback;
+          }
+          return safeEncodeUrl(absolute);
         }
         const cleanRelative = value.replace(/^\/+/, "").replace(/^static\/+/i, "");
-        if (!cleanRelative) {
+        if (!cleanRelative || EXPLICIT_SCHEME_REGEX.test(cleanRelative)) {
           return fallback;
         }
         return safeEncodeUrl(`${constants_js_1.CDN_STATIC_BASE}/${cleanRelative}`);
@@ -2798,12 +2861,24 @@ var SourcePackage = (() => {
           return { error };
         });
       }
+      function cloneChapterPages(pages) {
+        const cloned = new Array(pages.length);
+        for (let i = 0, len = pages.length; i < len; i++) {
+          const page = pages[i];
+          cloned[i] = {
+            ...page,
+            ...page.context ? { context: { ...page.context } } : {}
+          };
+        }
+        return cloned;
+      }
       var AtsuApiClient = class {
         constructor(client) {
           __publicField(this, "client");
           __publicField(this, "mangaCache", /* @__PURE__ */ new Map());
           __publicField(this, "inflightMangaRequests", /* @__PURE__ */ new Map());
           __publicField(this, "pageCache", /* @__PURE__ */ new Map());
+          __publicField(this, "pageCacheGeneration", 0);
           (0, preferences_js_1.registerPreferencesInvalidationListener)(() => {
             this.clearChapterPageCache();
           });
@@ -2826,6 +2901,7 @@ var SourcePackage = (() => {
           this.client = builder.build();
         }
         clearChapterPageCache() {
+          this.pageCacheGeneration += 1;
           this.pageCache.clear();
         }
         async getJson(url, params) {
@@ -2855,7 +2931,7 @@ var SourcePackage = (() => {
             }
             const attached = (_a = error == null ? void 0 : error.response) != null ? _a : error == null ? void 0 : error.res;
             const message = error instanceof Error ? error.message : String(error);
-            const isChallenge = attached && typeof attached.status === "number" ? isCloudflareBlocked(attached) : message.toLowerCase().includes("cloudflare") || message.includes("403") || message.includes("503");
+            const isChallenge = attached && typeof attached.status === "number" ? isCloudflareBlocked(attached) : isCloudflareErrorMessage(message);
             if (isChallenge) {
               throw new CloudflareError(constants_js_1.CLOUDFLARE_FALLBACK_URL);
             }
@@ -3456,52 +3532,88 @@ var SourcePackage = (() => {
           if (!cleanChapterId) {
             throw new Error("Chapter ID cannot be empty.");
           }
-          const cacheKey = `${cleanMangaId}:${cleanChapterId}`;
-          const ttlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
+          const prefs = await (0, preferences_js_1.getUserPreferences)();
+          const imageFormat = prefs.imageFormat;
+          const browsingMode = (0, constants_js_1.normalizeConnectionBrowsingMode)(prefs.connectionBrowsingMode);
+          const cacheKey = JSON.stringify([
+            cleanMangaId,
+            cleanChapterId,
+            imageFormat,
+            browsingMode
+          ]);
+          const ttlMs = (0, constants_js_1.getChapterCacheBufferMs)(prefs.chapterCacheBuffer);
           if (ttlMs > 0) {
             const cached = this.pageCache.get(cacheKey);
             if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-              return cached.pages;
+              return cloneChapterPages(cached.pages);
             }
             if (cached) {
               this.pageCache.delete(cacheKey);
             }
           }
-          const [prefs, response] = await Promise.all([
-            (0, preferences_js_1.getUserPreferences)(),
-            this.getJson(`${constants_js_1.API_BASE}/read/chapter`, {
-              mangaId: cleanMangaId,
-              chapterId: cleanChapterId
-            })
-          ]);
-          const imageFormat = prefs.imageFormat;
-          const pageHeaders = (0, constants_js_1.getImageHeadersForMode)(prefs.connectionBrowsingMode);
+          const requestGeneration = this.pageCacheGeneration;
+          const response = await this.getJson(`${constants_js_1.API_BASE}/read/chapter`, {
+            mangaId: cleanMangaId,
+            chapterId: cleanChapterId
+          });
           const rawPages = (_a = response == null ? void 0 : response.readChapter) == null ? void 0 : _a.pages;
           if (!Array.isArray(rawPages) || rawPages.length === 0) {
             throw new Error(`No page images returned for manga "${cleanMangaId}" chapter "${cleanChapterId}".`);
           }
-          const sortedPages = [...rawPages].sort((a, b) => {
-            var _a2, _b;
-            return ((_a2 = a.number) != null ? _a2 : 0) - ((_b = b.number) != null ? _b : 0);
-          });
-          const result = new Array(sortedPages.length);
-          for (let i = 0, len = sortedPages.length; i < len; i++) {
-            const page = sortedPages[i];
-            const imageUrl = resolveImageUrl(page.image, imageFormat, constants_js_1.FALLBACK_COVER_URL);
-            result[i] = {
-              url: imageUrl,
-              headers: pageHeaders,
-              context: {
-                pageId: page.id,
-                pageNumber: page.number,
-                imageFormat,
-                referer: constants_js_1.REFERER_URL,
-                origin: constants_js_1.ORIGIN_URL
+          const validPages = [];
+          for (let i = 0, len = rawPages.length; i < len; i++) {
+            const page = rawPages[i];
+            if (!page || typeof page !== "object" || typeof page.image !== "string" || page.image.trim().length === 0) {
+              continue;
+            }
+            const imageUrl = resolveImageUrl(page.image, imageFormat, "");
+            if (!imageUrl) {
+              continue;
+            }
+            let sortNumber = Number.POSITIVE_INFINITY;
+            const rawNumber = page.number;
+            if (typeof rawNumber === "number" && Number.isFinite(rawNumber)) {
+              sortNumber = rawNumber;
+            } else if (typeof rawNumber === "string") {
+              const trimmedNum = rawNumber.trim();
+              if (trimmedNum.length > 0) {
+                const parsed = Number(trimmedNum);
+                if (Number.isFinite(parsed)) {
+                  sortNumber = parsed;
+                }
               }
+            }
+            validPages.push({
+              page,
+              imageUrl,
+              sortNumber,
+              originalIndex: i
+            });
+          }
+          if (validPages.length === 0) {
+            throw new Error(`No valid page images returned for manga "${cleanMangaId}" chapter "${cleanChapterId}".`);
+          }
+          validPages.sort((a, b) => a.sortNumber !== b.sortNumber ? a.sortNumber - b.sortNumber : a.originalIndex - b.originalIndex);
+          const result = new Array(validPages.length);
+          for (let i = 0, len = validPages.length; i < len; i++) {
+            const entry = validPages[i];
+            const context = {
+              imageFormat,
+              referer: constants_js_1.REFERER_URL
+            };
+            if (typeof entry.page.id === "string" || typeof entry.page.id === "number") {
+              context.pageId = entry.page.id;
+            }
+            if (Number.isFinite(entry.sortNumber)) {
+              context.pageNumber = entry.sortNumber;
+            }
+            result[i] = {
+              url: entry.imageUrl,
+              context
             };
           }
           const activeTtlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
-          if (activeTtlMs > 0) {
+          if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
             if (this.pageCache.has(cacheKey)) {
               this.pageCache.delete(cacheKey);
             } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
@@ -3512,18 +3624,19 @@ var SourcePackage = (() => {
             }
             this.pageCache.set(cacheKey, {
               fetchedAt: Date.now(),
-              pages: result
+              pages: cloneChapterPages(result)
             });
           }
-          return result;
+          return cloneChapterPages(result);
         }
         /**
          * Resolves image request headers dynamically according to the active Connection / Browsing Mode
          * preference, preserving full AVIF/WebP image URLs without downgrading.
          */
         async configureImageRequest(requestOrUrl) {
-          const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
-          const modeHeaders = (0, constants_js_1.getImageHeadersForMode)(mode);
+          var _a;
+          const prefs = await (0, preferences_js_1.getUserPreferences)();
+          const modeHeaders = (0, constants_js_1.getImageHeadersForMode)(prefs.connectionBrowsingMode, prefs.imageFormat);
           if (typeof requestOrUrl === "string") {
             return {
               url: requestOrUrl,
@@ -3533,7 +3646,10 @@ var SourcePackage = (() => {
           return {
             ...requestOrUrl,
             url: requestOrUrl.url,
-            headers: modeHeaders
+            headers: {
+              ...(_a = requestOrUrl.headers) != null ? _a : {},
+              ...modeHeaders
+            }
           };
         }
       };
@@ -3763,7 +3879,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.getItemEffectiveFormat = void 0;
+      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.getItemEffectiveFormat = void 0;
       var toolchain_1 = require_dist();
       var api_js_1 = require_api();
       var constants_js_1 = require_constants();
@@ -4028,6 +4144,8 @@ var SourcePackage = (() => {
           __publicField(this, "info", _Target.info);
           __publicField(this, "api");
           __publicField(this, "getItemEffectiveFormat", api_js_1.getItemEffectiveFormat);
+          __publicField(this, "resolveImageUrl", api_js_1.resolveImageUrl);
+          __publicField(this, "safeEncodeUrl", api_js_1.safeEncodeUrl);
           __publicField(this, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
           __publicField(this, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
           __publicField(this, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
@@ -4045,20 +4163,7 @@ var SourcePackage = (() => {
          * Intercepts outgoing image requests to dynamically inject headers for the active Connection / Browsing Mode.
          */
         async willRequestImage(requestOrUrl) {
-          const url = typeof requestOrUrl === "string" ? requestOrUrl : requestOrUrl.url;
-          const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
-          const headers = (0, constants_js_1.getImageHeadersForMode)(mode);
-          if (typeof requestOrUrl === "string") {
-            return {
-              url,
-              headers
-            };
-          }
-          return {
-            ...requestOrUrl,
-            url,
-            headers
-          };
+          return this.api.configureImageRequest(requestOrUrl);
         }
         // =========================================================================
         // HomeProvider
@@ -4244,6 +4349,8 @@ var SourcePackage = (() => {
         languages: ["en"]
       });
       __publicField(_Target, "getItemEffectiveFormat", api_js_1.getItemEffectiveFormat);
+      __publicField(_Target, "resolveImageUrl", api_js_1.resolveImageUrl);
+      __publicField(_Target, "safeEncodeUrl", api_js_1.safeEncodeUrl);
       __publicField(_Target, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
       __publicField(_Target, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
       __publicField(_Target, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
@@ -4252,10 +4359,16 @@ var SourcePackage = (() => {
       var Target = _Target;
       exports.default = Target;
       exports.Target = Target;
-      Target.info.version = 2.8;
+      Target.info.version = 2.9;
       var api_js_2 = require_api();
       Object.defineProperty(exports, "getItemEffectiveFormat", { enumerable: true, get: function() {
         return api_js_2.getItemEffectiveFormat;
+      } });
+      Object.defineProperty(exports, "resolveImageUrl", { enumerable: true, get: function() {
+        return api_js_2.resolveImageUrl;
+      } });
+      Object.defineProperty(exports, "safeEncodeUrl", { enumerable: true, get: function() {
+        return api_js_2.safeEncodeUrl;
       } });
       var constants_js_2 = require_constants();
       Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
@@ -4285,7 +4398,7 @@ var SourcePackage = (() => {
       var runtime = require_runtime();
       var sourceModule = require_moe();
       var cls = runtime.resolveDefaultExport(sourceModule);
-      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 2.8, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
+      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 2.9, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
       exports.SourceConfiguration = null;
       exports.bootstrap = function bootstrap() {
         var args = null;

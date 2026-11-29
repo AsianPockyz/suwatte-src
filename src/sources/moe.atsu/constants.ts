@@ -1,11 +1,12 @@
 import type {
   ChapterCacheBufferOption,
   ConnectionBrowsingMode,
+  ImageQualityFormat,
 } from "./types.js";
 
 export const SOURCE_ID = "moe.atsu";
 export const SOURCE_NAME = "Atsumaru";
-export const SOURCE_VERSION = 2.8;
+export const SOURCE_VERSION = 2.9;
 
 export const BASE_URL = "https://atsu.moe";
 export const API_BASE = "https://atsu.moe/api";
@@ -108,7 +109,6 @@ export const MOBILE_SAFARI_IMAGE_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
     "User-Agent": MOBILE_SAFARI_USER_AGENT,
     Referer: REFERER_URL,
-    Origin: ORIGIN_URL,
     Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
   });
@@ -137,14 +137,11 @@ export const STRICT_BROWSER_IMAGE_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
     "User-Agent": MOBILE_SAFARI_USER_AGENT,
     Referer: REFERER_URL,
-    Origin: ORIGIN_URL,
     Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
     "Sec-Fetch-Dest": "image",
     "Sec-Fetch-Mode": "no-cors",
     "Sec-Fetch-Site": "same-site",
-    "Cache-Control": "no-cache",
-    Pragma: "no-cache",
   });
 
 export const STRICT_BROWSER_API_HEADERS: Readonly<Record<string, string>> =
@@ -189,20 +186,36 @@ export function getChapterCacheBufferMs(
   return CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
 }
 
+export const WEBP_ACCEPT_HEADER = "image/webp,image/apng,image/*,*/*;q=0.8";
+
 export function getImageHeadersForMode(
-  mode?: ConnectionBrowsingMode | string | null
+  mode?: ConnectionBrowsingMode | string | null,
+  imageFormat?: ImageQualityFormat | string | null
 ): Record<string, string> {
-  switch (normalizeConnectionBrowsingMode(mode)) {
-    case "standard_native":
-      return { ...STANDARD_NATIVE_IMAGE_HEADERS };
+  const normalizedMode = normalizeConnectionBrowsingMode(mode);
+  if (normalizedMode === "standard_native") {
+    return { ...STANDARD_NATIVE_IMAGE_HEADERS };
+  }
+
+  let headers: Record<string, string>;
+  switch (normalizedMode) {
     case "strict_browser":
-      return { ...STRICT_BROWSER_IMAGE_HEADERS };
+      headers = { ...STRICT_BROWSER_IMAGE_HEADERS };
+      break;
     case "official_app":
-      return { ...OFFICIAL_APP_IMAGE_HEADERS };
+      headers = { ...OFFICIAL_APP_IMAGE_HEADERS };
+      break;
     case "mobile_safari":
     default:
-      return { ...MOBILE_SAFARI_IMAGE_HEADERS };
+      headers = { ...MOBILE_SAFARI_IMAGE_HEADERS };
+      break;
   }
+
+  if (imageFormat === "webp") {
+    headers.Accept = WEBP_ACCEPT_HEADER;
+  }
+
+  return headers;
 }
 
 export function getApiHeadersForMode(
@@ -229,8 +242,6 @@ export const DEFAULT_HEADERS: Readonly<Record<string, string>> =
 
 export const IMAGE_HEADERS: Readonly<Record<string, string>> =
   MOBILE_SAFARI_IMAGE_HEADERS;
-
-export const WEBP_ACCEPT_HEADER = "image/webp,image/apng,image/*,*/*;q=0.8";
 
 export const PAGE_IMAGE_HEADERS: Readonly<Record<string, string>> =
   MOBILE_SAFARI_IMAGE_HEADERS;

@@ -1,12 +1,12 @@
 {
   "catalogVersion": 2,
-  "generatedAt": "2026-11-29T04:10:08.606Z",
+  "generatedAt": "2026-11-29T06:51:56.977Z",
   "listName": "Atsumaru Source",
   "sources": [
     {
       "id": "moe.atsu",
       "name": "Atsumaru",
-      "version": 2.8,
+      "version": 2.9,
       "website": "https://atsu.moe",
       "rating": 1,
       "thumbnail": "Atsu.png",

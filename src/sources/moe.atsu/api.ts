@@ -33,10 +33,11 @@ import {
   DEFAULT_PAGE_SIZE,
   FALLBACK_COVER_URL,
   getApiHeadersForMode,
+  getChapterCacheBufferMs,
   getImageHeadersForMode,
   MANGA_URL_REGEX,
+  normalizeConnectionBrowsingMode,
   NOVEL_URL_REGEX,
-  ORIGIN_URL,
   RATE_LIMIT_PER_SECOND,
   REFERER_URL,
   SEARCH_ENDPOINT,
@@ -53,7 +54,6 @@ import type {
   AtsuAuthor,
   AtsuBrowseResponse,
   AtsuChapterItem,
-  AtsuChapterPage,
   AtsuGenreTag,
   AtsuMangaDetail,
   AtsuMangaPageResponse,
@@ -358,13 +358,36 @@ function getHeader(
  * solve a challenge that can't help.
  */
 function isCloudflareBlocked(response: NetworkResponse): boolean {
-  if (response.status !== 403 && response.status !== 503) {
+  if (
+    response.status !== 403 &&
+    response.status !== 503 &&
+    response.status !== 429
+  ) {
     return false;
   }
-  return (
+  if (
     getHeader(response.headers, "cf-mitigated")
       .toLowerCase()
-      .includes("challenge") || hasChallengeMarkers(response.data)
+      .includes("challenge")
+  ) {
+    return true;
+  }
+  return (
+    (response.status === 403 || response.status === 503) &&
+    hasChallengeMarkers(response.data)
+  );
+}
+
+const CLOUDFLARE_HTTP_STATUS_REGEX =
+  /\b(?:http|status(?:\s+code)?)\s*[:=]?\s*(?:403|503)\b/i;
+
+function isCloudflareErrorMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("cloudflare") ||
+    lower.includes("cf-mitigated") ||
+    hasChallengeMarkers(message) ||
+    CLOUDFLARE_HTTP_STATUS_REGEX.test(message)
   );
 }
 
@@ -472,15 +495,49 @@ export function extractMangaId(idOrUrl: string): string {
     .trim();
 }
 
-/**
- * Percent-encodes a URL without double-encoding sequences that are already escaped.
- */
-function safeEncodeUrl(url: string): string {
-  try {
-    return encodeURI(decodeURI(url));
-  } catch {
-    return encodeURI(url);
+const PERCENT_ESCAPE_TOKEN_REGEX = /(%[0-9A-Fa-f]{2})/g;
+const CONTROL_CHAR_REGEX = /[\u0000-\u001f\u007f]/;
+const EXPLICIT_SCHEME_REGEX = /^[a-z][a-z0-9+.-]*:/i;
+
+function encodeUnescapedSegment(segment: string): string {
+  if (!segment) return "";
+  const barePercentParts = segment.split("%");
+  for (let i = 0; i < barePercentParts.length; i++) {
+    barePercentParts[i] = encodeURI(barePercentParts[i] ?? "")
+      .replace(/\[/g, "%5B")
+      .replace(/\]/g, "%5D");
   }
+  return barePercentParts.join("%25");
+}
+
+/**
+ * Percent-encodes a URL without double-encoding valid `%XX` escape sequences.
+ */
+export function safeEncodeUrl(url: string): string {
+  const tokens = url.split(PERCENT_ESCAPE_TOKEN_REGEX);
+  let encoded = "";
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i] ?? "";
+    if (!token) continue;
+    encoded += i % 2 === 1 ? token : encodeUnescapedSegment(token);
+  }
+  return encoded;
+}
+
+function hasValidHttpsHost(url: string): boolean {
+  const authorityMatch = /^https:\/\/([^/?#\s]+)(?:[/?#]|$)/i.exec(url);
+  const authority = authorityMatch?.[1];
+  if (!authority || authority.includes("@")) {
+    return false;
+  }
+  const host = authority.replace(/:\d+$/, "");
+  if (!host) {
+    return false;
+  }
+  return (
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host) ||
+    /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)
+  );
 }
 
 /**
@@ -517,33 +574,37 @@ export function resolveImageUrl(
   }
 
   let value = candidate.trim();
-  if (!value) {
+  if (!value || CONTROL_CHAR_REGEX.test(value)) {
     return fallback;
   }
 
-  // Repair doubled / malformed protocols (e.g. "https://https://", "https:///", "https:/").
-  if (value.startsWith("http")) {
+  // Repair doubled / malformed protocols (case-insensitive, e.g. "HTTPS://", "https://https://", "https:///", "https:/").
+  if (/^https?:/i.test(value)) {
     value = value
       .replace(/^https?:\/\/https?:\/\//i, "https://")
       .replace(/^(https?):\/{3,}/i, "$1://")
       .replace(/^(https?):\/(?!\/)/i, "$1://");
   } else if (value.startsWith("//")) {
     value = `https:${value}`;
+  } else if (EXPLICIT_SCHEME_REGEX.test(value)) {
+    return fallback;
   }
 
-  if (value.startsWith("https://") || value.startsWith("http://") || /^https?:\/\//i.test(value)) {
+  if (/^https?:\/\//i.test(value)) {
     const absolute = value
-      .replace(/^http:\/\//i, "https://")
+      .replace(/^https?:\/\//i, "https://")
       .replace(
         /^https:\/\/(?:www\.)?atsu\.moe\/static\//i,
         `${CDN_STATIC_BASE}/`
       );
-    const encoded = safeEncodeUrl(absolute);
-    return encoded.length >= 10 ? encoded : fallback;
+    if (!hasValidHttpsHost(absolute)) {
+      return fallback;
+    }
+    return safeEncodeUrl(absolute);
   }
 
   const cleanRelative = value.replace(/^\/+/, "").replace(/^static\/+/i, "");
-  if (!cleanRelative) {
+  if (!cleanRelative || EXPLICIT_SCHEME_REGEX.test(cleanRelative)) {
     return fallback;
   }
 
@@ -1512,6 +1573,18 @@ interface CachedChapterPages {
   readonly pages: ChapterPage[];
 }
 
+function cloneChapterPages(pages: readonly ChapterPage[]): ChapterPage[] {
+  const cloned = new Array<ChapterPage>(pages.length);
+  for (let i = 0, len = pages.length; i < len; i++) {
+    const page = pages[i]!;
+    cloned[i] = {
+      ...page,
+      ...(page.context ? { context: { ...page.context } } : {}),
+    };
+  }
+  return cloned;
+}
+
 export class AtsuApiClient {
   public readonly client: NetworkClient;
   private readonly mangaCache = new Map<string, CachedMangaBundle>();
@@ -1520,6 +1593,7 @@ export class AtsuApiClient {
     Promise<CachedMangaBundle>
   >();
   private readonly pageCache = new Map<string, CachedChapterPages>();
+  private pageCacheGeneration = 0;
 
   constructor(client?: NetworkClient) {
     registerPreferencesInvalidationListener(() => {
@@ -1553,6 +1627,7 @@ export class AtsuApiClient {
   }
 
   public clearChapterPageCache(): void {
+    this.pageCacheGeneration += 1;
     this.pageCache.clear();
   }
 
@@ -1595,9 +1670,7 @@ export class AtsuApiClient {
       const isChallenge =
         attached && typeof attached.status === "number"
           ? isCloudflareBlocked(attached)
-          : message.toLowerCase().includes("cloudflare") ||
-            message.includes("403") ||
-            message.includes("503");
+          : isCloudflareErrorMessage(message);
       if (isChallenge) {
         throw new CloudflareError(CLOUDFLARE_FALLBACK_URL);
       }
@@ -2493,28 +2566,36 @@ export class AtsuApiClient {
       throw new Error("Chapter ID cannot be empty.");
     }
 
-    const cacheKey = `${cleanMangaId}:${cleanChapterId}`;
-    const ttlMs = await getChapterCacheBufferDurationMs();
+    const prefs = await getUserPreferences();
+    const imageFormat = prefs.imageFormat;
+    const browsingMode = normalizeConnectionBrowsingMode(
+      prefs.connectionBrowsingMode
+    );
+    const cacheKey = JSON.stringify([
+      cleanMangaId,
+      cleanChapterId,
+      imageFormat,
+      browsingMode,
+    ]);
+    const ttlMs = getChapterCacheBufferMs(prefs.chapterCacheBuffer);
     if (ttlMs > 0) {
       const cached = this.pageCache.get(cacheKey);
       if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-        return cached.pages;
+        return cloneChapterPages(cached.pages);
       }
       if (cached) {
         this.pageCache.delete(cacheKey);
       }
     }
 
-    const [prefs, response] = await Promise.all([
-      getUserPreferences(),
-      this.getJson<AtsuReadChapterResponse>(`${API_BASE}/read/chapter`, {
+    const requestGeneration = this.pageCacheGeneration;
+    const response = await this.getJson<AtsuReadChapterResponse>(
+      `${API_BASE}/read/chapter`,
+      {
         mangaId: cleanMangaId,
         chapterId: cleanChapterId,
-      }),
-    ]);
-
-    const imageFormat = prefs.imageFormat;
-    const pageHeaders = getImageHeadersForMode(prefs.connectionBrowsingMode);
+      }
+    );
 
     const rawPages = response?.readChapter?.pages;
     if (!Array.isArray(rawPages) || rawPages.length === 0) {
@@ -2523,34 +2604,89 @@ export class AtsuApiClient {
       );
     }
 
-    const sortedPages = [...rawPages].sort(
-      (a, b) => (a.number ?? 0) - (b.number ?? 0)
+    interface ValidatedPageEntry {
+      readonly page: NonNullable<(typeof rawPages)[number]>;
+      readonly imageUrl: string;
+      readonly sortNumber: number;
+      readonly originalIndex: number;
+    }
+
+    const validPages: ValidatedPageEntry[] = [];
+    for (let i = 0, len = rawPages.length; i < len; i++) {
+      const page = rawPages[i];
+      if (
+        !page ||
+        typeof page !== "object" ||
+        typeof page.image !== "string" ||
+        page.image.trim().length === 0
+      ) {
+        continue;
+      }
+
+      const imageUrl = resolveImageUrl(page.image, imageFormat, "");
+      if (!imageUrl) {
+        continue;
+      }
+
+      let sortNumber = Number.POSITIVE_INFINITY;
+      const rawNumber: unknown = page.number;
+      if (typeof rawNumber === "number" && Number.isFinite(rawNumber)) {
+        sortNumber = rawNumber;
+      } else if (typeof rawNumber === "string") {
+        const trimmedNum = rawNumber.trim();
+        if (trimmedNum.length > 0) {
+          const parsed = Number(trimmedNum);
+          if (Number.isFinite(parsed)) {
+            sortNumber = parsed;
+          }
+        }
+      }
+
+      validPages.push({
+        page,
+        imageUrl,
+        sortNumber,
+        originalIndex: i,
+      });
+    }
+
+    if (validPages.length === 0) {
+      throw new Error(
+        `No valid page images returned for manga "${cleanMangaId}" chapter "${cleanChapterId}".`
+      );
+    }
+
+    validPages.sort((a, b) =>
+      a.sortNumber !== b.sortNumber
+        ? a.sortNumber - b.sortNumber
+        : a.originalIndex - b.originalIndex
     );
 
-    const result = new Array<AtsuChapterPage>(sortedPages.length);
-    for (let i = 0, len = sortedPages.length; i < len; i++) {
-      const page = sortedPages[i]!;
-      const imageUrl = resolveImageUrl(
-        page.image,
+    const result: ChapterPage[] = new Array<ChapterPage>(validPages.length);
+    for (let i = 0, len = validPages.length; i < len; i++) {
+      const entry = validPages[i]!;
+      const context: Record<string, string | number> = {
         imageFormat,
-        FALLBACK_COVER_URL
-      );
+        referer: REFERER_URL,
+      };
+      if (
+        typeof entry.page.id === "string" ||
+        typeof entry.page.id === "number"
+      ) {
+        context.pageId = entry.page.id;
+      }
+      if (Number.isFinite(entry.sortNumber)) {
+        context.pageNumber = entry.sortNumber;
+      }
 
       result[i] = {
-        url: imageUrl,
-        headers: pageHeaders,
-        context: {
-          pageId: page.id,
-          pageNumber: page.number,
-          imageFormat,
-          referer: REFERER_URL,
-          origin: ORIGIN_URL,
-        },
+        url: entry.imageUrl,
+        context,
       };
     }
 
     const activeTtlMs = await getChapterCacheBufferDurationMs();
-    if (activeTtlMs > 0) {
+    if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
       if (this.pageCache.has(cacheKey)) {
         this.pageCache.delete(cacheKey);
       } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
@@ -2561,11 +2697,11 @@ export class AtsuApiClient {
       }
       this.pageCache.set(cacheKey, {
         fetchedAt: Date.now(),
-        pages: result,
+        pages: cloneChapterPages(result),
       });
     }
 
-    return result;
+    return cloneChapterPages(result);
   }
 
   /**
@@ -2575,8 +2711,11 @@ export class AtsuApiClient {
   public async configureImageRequest(
     requestOrUrl: NetworkRequest | string
   ): Promise<NetworkRequest> {
-    const mode = await getConnectionBrowsingMode();
-    const modeHeaders = getImageHeadersForMode(mode);
+    const prefs = await getUserPreferences();
+    const modeHeaders = getImageHeadersForMode(
+      prefs.connectionBrowsingMode,
+      prefs.imageFormat
+    );
 
     if (typeof requestOrUrl === "string") {
       return {
@@ -2588,7 +2727,10 @@ export class AtsuApiClient {
     return {
       ...requestOrUrl,
       url: requestOrUrl.url,
-      headers: modeHeaders,
+      headers: {
+        ...(requestOrUrl.headers ?? {}),
+        ...modeHeaders,
+      },
     };
   }
 }

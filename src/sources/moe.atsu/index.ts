@@ -23,7 +23,12 @@ import {
   type SourceInfo,
   type UIForm,
 } from "@suwatte/toolchain";
-import { AtsuApiClient, getItemEffectiveFormat } from "./api.js";
+import {
+  AtsuApiClient,
+  getItemEffectiveFormat,
+  resolveImageUrl,
+  safeEncodeUrl,
+} from "./api.js";
 import {
   BASE_URL,
   CLOUDFLARE_FALLBACK_URL,
@@ -370,6 +375,10 @@ export default class Target
   public readonly api: AtsuApiClient;
   static readonly getItemEffectiveFormat = getItemEffectiveFormat;
   public readonly getItemEffectiveFormat = getItemEffectiveFormat;
+  static readonly resolveImageUrl = resolveImageUrl;
+  public readonly resolveImageUrl = resolveImageUrl;
+  static readonly safeEncodeUrl = safeEncodeUrl;
+  public readonly safeEncodeUrl = safeEncodeUrl;
   static readonly getImageHeadersForMode = getImageHeadersForMode;
   public readonly getImageHeadersForMode = getImageHeadersForMode;
   static readonly getApiHeadersForMode = getApiHeadersForMode;
@@ -400,23 +409,7 @@ export default class Target
   async willRequestImage(
     requestOrUrl: NetworkRequest | string
   ): Promise<NetworkRequest> {
-    const url =
-      typeof requestOrUrl === "string" ? requestOrUrl : requestOrUrl.url;
-    const mode = await getConnectionBrowsingMode();
-    const headers = getImageHeadersForMode(mode);
-
-    if (typeof requestOrUrl === "string") {
-      return {
-        url,
-        headers,
-      };
-    }
-
-    return {
-      ...requestOrUrl,
-      url,
-      headers,
-    };
+    return this.api.configureImageRequest(requestOrUrl);
   }
 
   // =========================================================================
@@ -674,9 +667,13 @@ export default class Target
   }
 }
 
-Target.info.version = 2.8;
+Target.info.version = 2.9;
 
-export { getItemEffectiveFormat } from "./api.js";
+export {
+  getItemEffectiveFormat,
+  resolveImageUrl,
+  safeEncodeUrl,
+} from "./api.js";
 export {
   getApiHeadersForMode,
   getImageHeadersForMode,

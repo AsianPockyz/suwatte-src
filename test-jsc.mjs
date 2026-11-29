@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== Isolated JavaScriptCore Sandbox Test (Version 2.8) ===");
+console.log("=== Isolated JavaScriptCore Sandbox Test (Version 2.9) ===");
 
 // 1. Read the compiled production bundle
 const sttPath = path.resolve("./dist/sources/moe.atsu.stt");
@@ -37,6 +37,7 @@ const memoryStore = new Map();
 let objectStoreQueryCount = 0;
 let lastApiRequestHeaders = null;
 let readChapterFetchCount = 0;
+let onReadChapterInflight = null;
 
 const sampleItems = [
   {
@@ -314,6 +315,98 @@ class MockNetworkClient {
         };
       }
       readChapterFetchCount++;
+      if (chapterId === "ch-err-14032") {
+        throw new Error(
+          "Socket hang up for /api/read/chapter?chapterId=14032&seq=50399"
+        );
+      }
+      if (chapterId === "ch-err-429-cf") {
+        return {
+          status: 429,
+          headers: { "cf-mitigated": "challenge" },
+          data: "rate limited",
+        };
+      }
+      if (chapterId === "ch-mixed-invalid") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                null,
+                { id: "p-empty", image: "   ", number: 1 },
+                { id: "p-js", image: "javascript:alert(1)", number: 2 },
+                { id: "p-valid-1", image: "pages/mixed/001.webp", number: 3 },
+                { id: "p-data", image: "data:image/png;base64,AAA", number: 4 },
+                {
+                  id: "p-valid-2",
+                  image: "HTTPS://atsu.moe/static/pages/mixed/002.webp",
+                  number: 5,
+                },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-all-invalid") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                null,
+                { id: "p-empty", image: "", number: 1 },
+                { id: "p-js", image: "javascript:alert(1)", number: 2 },
+                { id: "p-hostless", image: "https://ab", number: 3 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-unordered") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                null,
+                { id: "p3", image: "pages/o/3.webp", number: 3 },
+                { id: "pNan", image: "pages/o/nan.webp", number: NaN },
+                { id: "p1", image: "pages/o/1.webp", number: 1 },
+                { id: "pUndef", image: "pages/o/undef.webp" },
+                { id: "p2", image: "pages/o/2.webp", number: 2 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-inflight-race") {
+        if (typeof onReadChapterInflight === "function") {
+          const hook = onReadChapterInflight;
+          onReadChapterInflight = null;
+          hook();
+        }
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [{ id: "p1", image: "pages/race/001.webp", number: 1 }],
+            },
+          }),
+        };
+      }
       return {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -476,14 +569,14 @@ const metadata = SourcePackage.SourceMetadata;
 SourceInfoSchema.parse(metadata);
 assert.equal(metadata.id, "moe.atsu", "Source ID must be moe.atsu");
 assert.equal(metadata.name, "Atsumaru", "Source name must be Atsumaru");
-assert.equal(metadata.version, 2.8, "Source version must be 2.8");
+assert.equal(metadata.version, 2.9, "Source version must be 2.9");
 assert.equal(
   metadata.minSupportedAppVersion,
   undefined,
   "minSupportedAppVersion must not block install"
 );
 console.log(
-  "PASS: SourceMetadata adheres to SourceInfoSchema with version 2.8."
+  "PASS: SourceMetadata adheres to SourceInfoSchema with version 2.9."
 );
 
 // 5. Bootstrap runner instance
@@ -494,8 +587,8 @@ assert.ok(
 );
 assert.equal(
   runner.info.version,
-  2.8,
-  "Runner instance info.version must be 2.8"
+  2.9,
+  "Runner instance info.version must be 2.9"
 );
 console.log("PASS: runner instantiated via SourcePackage.bootstrap().");
 
@@ -573,8 +666,8 @@ assert.equal(
 );
 assert.equal(
   config.standardHeaders?.Origin,
-  "https://atsu.moe",
-  "standardHeaders must initialize with mobile_safari Origin"
+  undefined,
+  "standardHeaders must NOT include Origin on no-cors image requests"
 );
 assert.ok(
   config.standardHeaders?.["User-Agent"]?.includes("Version/18.3"),
@@ -740,7 +833,7 @@ assert.equal(
   "chapter_cache_buffer options must match off, 5m, 15m"
 );
 
-// Verify willRequestImage across all 4 Connection / Browsing Mode profiles and AVIF preservation
+// Verify willRequestImage across all 4 Connection / Browsing Mode profiles, imageFormat Accept behavior, and header merging
 const avifUrl = "https://cdn.atsu.moe/static/pages/solo/100/001.avif";
 const defaultImgReq = await runner.willRequestImage(avifUrl);
 assert.equal(
@@ -755,13 +848,13 @@ assert.equal(
 );
 assert.equal(
   defaultImgReq.headers?.Origin,
-  "https://atsu.moe",
-  "mobile_safari image headers must include Origin"
+  undefined,
+  "mobile_safari image headers must NOT include Origin"
 );
 assert.equal(
   defaultImgReq.headers?.Accept,
-  "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-  "mobile_safari image headers must include AVIF/WebP Accept"
+  "image/webp,image/apng,image/*,*/*;q=0.8",
+  "mobile_safari image headers under default imageFormat='webp' must use WEBP_ACCEPT_HEADER"
 );
 assert.equal(
   defaultImgReq.headers?.["Accept-Language"],
@@ -771,6 +864,22 @@ assert.equal(
 assert.ok(
   defaultImgReq.headers?.["User-Agent"]?.includes("iPhone OS 18_3"),
   "mobile_safari image headers must include iPhone OS 18_3 User-Agent"
+);
+
+// Verify non-destructive header merging in willRequestImage
+const mergedImgReq = await runner.willRequestImage({
+  url: avifUrl,
+  headers: { "X-Custom": "keep", Referer: "https://old.example/" },
+});
+assert.equal(
+  mergedImgReq.headers?.["X-Custom"],
+  "keep",
+  "willRequestImage must preserve existing request headers"
+);
+assert.equal(
+  mergedImgReq.headers?.Referer,
+  "https://atsu.moe/",
+  "willRequestImage must enforce mode Referer over stale Referer"
 );
 
 // Switch to standard_native mode and verify immediate effect via willRequestImage
@@ -785,7 +894,7 @@ assert.equal(
   "standard_native image headers must strictly be { Referer: 'https://atsu.moe/' }"
 );
 
-// Switch to strict_browser mode and verify Sec-Fetch-* and Cache-Control headers
+// Switch to strict_browser mode and verify Sec-Fetch-* without Origin or Cache-Control: no-cache
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "strict_browser",
 });
@@ -794,12 +903,14 @@ assert.equal(strictImgReq.url, avifUrl);
 assert.equal(strictImgReq.headers?.["Sec-Fetch-Dest"], "image");
 assert.equal(strictImgReq.headers?.["Sec-Fetch-Mode"], "no-cors");
 assert.equal(strictImgReq.headers?.["Sec-Fetch-Site"], "same-site");
-assert.equal(strictImgReq.headers?.["Cache-Control"], "no-cache");
-assert.equal(strictImgReq.headers?.Pragma, "no-cache");
+assert.equal(strictImgReq.headers?.Origin, undefined);
+assert.equal(strictImgReq.headers?.["Cache-Control"], undefined);
+assert.equal(strictImgReq.headers?.Pragma, undefined);
 
-// Switch to official_app mode and verify split identity (AtsuAndroid API UA + Chrome-for-Android Image UA)
+// Switch to official_app mode + original imageFormat and verify AVIF Accept + split identity
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "official_app",
+  atsu_pref_image_format: "original",
 });
 assert.equal(
   await runner.getConnectionBrowsingMode(),
@@ -826,7 +937,7 @@ assert.ok(
 assert.ok(
   officialImgReq.headers?.Accept?.includes("image/avif") &&
     officialImgReq.headers?.Accept?.includes("image/webp"),
-  "official_app image headers must preserve full AVIF/WebP Accept support"
+  "official_app image headers under imageFormat='original' must include AVIF/WebP Accept support"
 );
 
 const officialApiHeaders1 = runner.getApiHeadersForMode("official_app");
@@ -893,9 +1004,10 @@ console.log(
   `PASS: official_app mode verified (${officialApiHeaders1["User-Agent"]} for API, Chrome-for-Android + Referer + AVIF for images).`
 );
 
-// Restore default mobile_safari mode
+// Restore default mobile_safari + webp mode
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
+  atsu_pref_image_format: "webp",
 });
 
 // Verify Section 5 (Format & Medium Preferences) has all 6 formats with default Manga, Manhwa, Manhua
@@ -1283,14 +1395,14 @@ for (const page of pages) {
     `Page URL must be on CDN: ${page.url}`
   );
   assert.equal(
-    page.headers?.Referer,
-    "https://atsu.moe/",
-    "Page header Referer must match"
+    page.headers,
+    undefined,
+    "ChapterPage must omit non-standard headers property"
   );
   assert.equal(
-    page.headers?.Origin,
-    "https://atsu.moe",
-    "Page header Origin must match"
+    page.context?.referer,
+    "https://atsu.moe/",
+    "Page context referer must match"
   );
 }
 assert.equal(
@@ -1317,7 +1429,19 @@ assert.equal(
   1,
   "Second getChapterPages call within 5m buffer must reuse in-memory cache"
 );
-assert.equal(cachedPages5m, pages, "Cached chapter page list reference must match");
+assert.deepEqual(cachedPages5m, pages, "Cached chapter page list contents must match");
+assert.notEqual(
+  cachedPages5m,
+  pages,
+  "Cached chapter page list must be a cloned array to prevent caller mutation"
+);
+cachedPages5m[0].url = "https://mutated.example/bad.webp";
+const cachedPages5mClean = await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  cachedPages5mClean[0].url,
+  "https://cdn.atsu.moe/static/pages/solo/100/001.webp",
+  "Mutating returned ChapterPage array/object must not corrupt pageCache"
+);
 
 // Direct invalidatePreferencesCache() must clear in-memory chapter page cache immediately
 runner.invalidatePreferencesCache();
@@ -1391,9 +1515,153 @@ assert.equal(
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
   chapter_cache_buffer: "5m",
+  atsu_pref_image_format: "webp",
 });
 console.log(
   "PASS: getChapterPages() produces CDN-routed URLs and honors chapter_cache_buffer (off, 5m, 15m) with immediate invalidation."
+);
+
+// 14a. Verify v2.9 Audit Fixes: no favicon fallback, safe ordering, safeEncodeUrl/resolveImageUrl, scoped pageCache & race safety, CF detection
+const mixedPages = await runner.getChapterPages("solo-leveling", "ch-mixed-invalid");
+assert.equal(
+  mixedPages.length,
+  2,
+  "Invalid/empty/dangerous page.image entries must be skipped rather than falling back to favicon.ico"
+);
+assert.ok(
+  mixedPages.every((p) => !p.url.includes("favicon.ico")),
+  "Chapter pages must never fall back to favicon.ico"
+);
+assert.equal(
+  mixedPages[0].url,
+  "https://cdn.atsu.moe/static/pages/mixed/001.webp"
+);
+assert.equal(
+  mixedPages[1].url,
+  "https://cdn.atsu.moe/static/pages/mixed/002.webp"
+);
+
+const beforeAllInvalidFetch = readChapterFetchCount;
+await assert.rejects(
+  () => runner.getChapterPages("solo-leveling", "ch-all-invalid"),
+  /No valid page images returned/,
+  "Chapter with only invalid/empty page.image entries must throw"
+);
+await assert.rejects(
+  () => runner.getChapterPages("solo-leveling", "ch-all-invalid"),
+  /No valid page images returned/,
+  "Failed invalid-pages chapter must not be cached"
+);
+assert.equal(
+  readChapterFetchCount,
+  beforeAllInvalidFetch + 2,
+  "Rejected all-invalid chapter must never be written to pageCache"
+);
+
+const orderedPages = await runner.getChapterPages("solo-leveling", "ch-unordered");
+assert.deepEqual(
+  orderedPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/o/1.webp",
+    "https://cdn.atsu.moe/static/pages/o/2.webp",
+    "https://cdn.atsu.moe/static/pages/o/3.webp",
+    "https://cdn.atsu.moe/static/pages/o/nan.webp",
+    "https://cdn.atsu.moe/static/pages/o/undef.webp",
+  ],
+  "Safe ordering must handle null/sparse items and place NaN/missing numbers after finite numbers in original order"
+);
+
+// Verify safeEncodeUrl & resolveImageUrl hardening
+const encodeUrlFn =
+  SourcePackage.safeEncodeUrl ?? runner.safeEncodeUrl;
+const resolveImgFn =
+  SourcePackage.resolveImageUrl ?? runner.resolveImageUrl;
+assert.equal(typeof encodeUrlFn, "function", "safeEncodeUrl must be exported");
+assert.equal(typeof resolveImgFn, "function", "resolveImageUrl must be exported");
+
+const alreadyEncodedUrl =
+  "https://cdn.atsu.moe/static/pages/a%2Fb%20c.webp?sig=x%2By%3D1";
+assert.equal(
+  encodeUrlFn(alreadyEncodedUrl),
+  alreadyEncodedUrl,
+  "safeEncodeUrl must not double-encode existing %XX escape sequences"
+);
+assert.equal(
+  resolveImgFn("pages/my folder/100% [1].webp", "webp", ""),
+  "https://cdn.atsu.moe/static/pages/my%20folder/100%25%20%5B1%5D.webp",
+  "resolveImageUrl must encode spaces, brackets, and bare '%' without double-encoding"
+);
+assert.equal(resolveImgFn("javascript:alert(1)", "webp", ""), "");
+assert.equal(resolveImgFn("data:image/png;base64,AAA", "webp", ""), "");
+assert.equal(resolveImgFn("blob:https://atsu.moe/x", "webp", ""), "");
+assert.equal(resolveImgFn("https://ab", "webp", ""), "");
+assert.equal(
+  resolveImgFn("HTTPS://atsu.moe/static/p.webp", "webp", ""),
+  "https://cdn.atsu.moe/static/p.webp"
+);
+
+// Verify pageCache scoping by imageFormat & connectionBrowsingMode (via ObjectStore without form clear)
+runner.invalidatePreferencesCache();
+const beforeScopeCount = readChapterFetchCount;
+await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(readChapterFetchCount, beforeScopeCount + 1);
+memoryStore.set("atsu_pref_image_format", "original");
+memoryStore.set("connection_browsing_mode", "official_app");
+// Even if preferences re-hydrate via another path or are read fresh, keys are scoped by format+mode
+runner.invalidatePreferencesCache();
+const originalModePages = await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(readChapterFetchCount, beforeScopeCount + 2);
+assert.equal(originalModePages[0].context?.imageFormat, "original");
+
+// Verify invalidatePreferencesCache() resets non-default in-memory prefs (imageFormat) back to defaults when store is empty
+memoryStore.clear();
+runner.invalidatePreferencesCache();
+assert.equal(
+  await runner.api.configureImageRequest(avifUrl).then((r) => r.headers?.Accept),
+  "image/webp,image/apng,image/*,*/*;q=0.8",
+  "invalidatePreferencesCache() must reset imageFormat back to default 'webp'"
+);
+
+// Verify in-flight invalidation safety: invalidating while /api/read/chapter is in flight prevents writing stale result to pageCache
+memoryStore.set("chapter_cache_buffer", "5m");
+runner.invalidatePreferencesCache();
+const beforeRaceCount = readChapterFetchCount;
+onReadChapterInflight = () => {
+  runner.invalidatePreferencesCache();
+};
+await runner.getChapterPages("solo-leveling", "ch-inflight-race");
+assert.equal(readChapterFetchCount, beforeRaceCount + 1);
+await runner.getChapterPages("solo-leveling", "ch-inflight-race");
+assert.equal(
+  readChapterFetchCount,
+  beforeRaceCount + 2,
+  "In-flight fetch invalidated mid-request must NOT populate pageCache"
+);
+
+// Verify tightened Cloudflare detection: unrelated 14032/50399 IDs throw regular Error; 429 + cf-mitigated throws CloudflareError
+await assert.rejects(
+  () => runner.getChapterPages("solo-leveling", "ch-err-14032"),
+  (err) =>
+    err instanceof Error &&
+    !(err instanceof jscContext.CloudflareError) &&
+    err.message.includes("14032"),
+  "Substrings like 14032/50399 in error messages must NOT trigger false CloudflareError"
+);
+await assert.rejects(
+  () => runner.getChapterPages("solo-leveling", "ch-err-429-cf"),
+  (err) => err instanceof jscContext.CloudflareError,
+  "HTTP 429 with cf-mitigated: challenge must throw CloudflareError"
+);
+
+// Restore clean default state after v2.9 tests
+memoryStore.clear();
+await runner.onFormSubmitted("atsu_settings", {
+  connection_browsing_mode: "mobile_safari",
+  chapter_cache_buffer: "5m",
+  atsu_pref_image_format: "webp",
+});
+console.log(
+  "PASS: v2.9 audit fixes verified (no favicon fallback, safe ordering, safeEncodeUrl, scoped pageCache + race guard, tightened Cloudflare detection)."
 );
 
 // 14b. Verify Deep Linking (ContentResolver) for both /manga/ and /novel/ URLs, Dual-Route getContent/getChapters, and getChapterText()
@@ -2428,7 +2696,7 @@ assert.ok(
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist in dist/sources.json");
-assert.equal(atsuManifest.version, 2.8);
+assert.equal(atsuManifest.version, 2.9);
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
 assert.equal(atsuManifest.environment, "jsc");

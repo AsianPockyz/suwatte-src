@@ -90,20 +90,25 @@ const UI_FORMAT_PREFERENCE_OPTIONS = FORMAT_PREFERENCE_OPTIONS.map((opt) => ({
   title: opt.title,
 }));
 
-let memoryPreferences: AtsuUserPreferences = {
-  imageFormat: "webp",
-  connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
-  chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
-  deduplicateChapters: true,
-  scanlatorWhitelist: ["Asura", "Official"],
-  showNsfw: false,
-  contentRatings: [...DEFAULT_ALLOWED_CONTENT_RATINGS],
-  excludedGenres: [],
-  excludedTags: [],
-  enabledFormats: [...DEFAULT_ENABLED_FORMATS],
-};
+function createDefaultPreferences(): AtsuUserPreferences {
+  return {
+    imageFormat: "webp",
+    connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
+    chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
+    deduplicateChapters: true,
+    scanlatorWhitelist: ["Asura", "Official"],
+    showNsfw: false,
+    contentRatings: [...DEFAULT_ALLOWED_CONTENT_RATINGS],
+    excludedGenres: [],
+    excludedTags: [],
+    enabledFormats: [...DEFAULT_ENABLED_FORMATS],
+  };
+}
+
+let memoryPreferences: AtsuUserPreferences = createDefaultPreferences();
 
 let isHydrated = false;
+let hydrationGeneration = 0;
 let inflightHydration: Promise<AtsuUserPreferences> | null = null;
 const preferenceInvalidationListeners = new Set<() => void>();
 
@@ -117,13 +122,10 @@ export function registerPreferencesInvalidationListener(
 }
 
 export function invalidatePreferencesCache(): void {
+  hydrationGeneration += 1;
   isHydrated = false;
   inflightHydration = null;
-  memoryPreferences = {
-    ...memoryPreferences,
-    connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
-    chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
-  };
+  memoryPreferences = createDefaultPreferences();
   for (const listener of preferenceInvalidationListeners) {
     try {
       listener();
@@ -293,11 +295,17 @@ export function normalizeFormatsList(rawInput: unknown): string[] {
   return Array.from(unique);
 }
 
-async function hydratePreferencesFromStore(): Promise<AtsuUserPreferences> {
+async function hydratePreferencesFromStore(
+  expectedGeneration: number
+): Promise<AtsuUserPreferences> {
   if (!hasObjectStore()) {
-    isHydrated = true;
+    if (hydrationGeneration === expectedGeneration) {
+      isHydrated = true;
+    }
     return memoryPreferences;
   }
+
+  const defaults = createDefaultPreferences();
 
   try {
     const [
@@ -324,39 +332,43 @@ async function hydratePreferencesFromStore(): Promise<AtsuUserPreferences> {
       ObjectStore.get(PREF_KEYS.ENABLED_FORMATS).catch(() => null),
     ]);
 
+    if (hydrationGeneration !== expectedGeneration) {
+      return memoryPreferences;
+    }
+
     const imageFormat: ImageQualityFormat =
       storedFormat === "webp" || storedFormat === "original"
         ? storedFormat
-        : memoryPreferences.imageFormat;
+        : defaults.imageFormat;
 
     const connectionBrowsingMode: ConnectionBrowsingMode =
       storedBrowsingMode !== null && storedBrowsingMode !== undefined
         ? normalizeConnectionBrowsingMode(storedBrowsingMode)
-        : (memoryPreferences.connectionBrowsingMode ??
+        : (defaults.connectionBrowsingMode ??
           DEFAULT_CONNECTION_BROWSING_MODE);
 
     const chapterCacheBuffer: ChapterCacheBufferOption =
       storedChapterCacheBuffer !== null &&
       storedChapterCacheBuffer !== undefined
         ? normalizeChapterCacheBuffer(storedChapterCacheBuffer)
-        : (memoryPreferences.chapterCacheBuffer ??
+        : (defaults.chapterCacheBuffer ??
           DEFAULT_CHAPTER_CACHE_BUFFER);
 
-    let deduplicateChapters = memoryPreferences.deduplicateChapters;
+    let deduplicateChapters = defaults.deduplicateChapters;
     if (typeof storedDedup === "boolean") {
       deduplicateChapters = storedDedup;
     } else if (typeof storedDedup === "string") {
       deduplicateChapters = storedDedup === "single" || storedDedup === "true";
     }
 
-    let scanlatorWhitelist = memoryPreferences.scanlatorWhitelist;
+    let scanlatorWhitelist = defaults.scanlatorWhitelist;
     if (typeof storedWhitelist === "string") {
       scanlatorWhitelist = parseScanlatorWhitelist(storedWhitelist);
     } else if (Array.isArray(storedWhitelist)) {
       scanlatorWhitelist = parseStringList(storedWhitelist);
     }
 
-    let contentRatings = memoryPreferences.contentRatings;
+    let contentRatings = defaults.contentRatings;
     const parsedRatings = parseStringList(storedRatings);
     if (parsedRatings.length > 0) {
       contentRatings = normalizeRatingsList(parsedRatings);
@@ -367,15 +379,15 @@ async function hydratePreferencesFromStore(): Promise<AtsuUserPreferences> {
     const excludedGenres =
       storedExcludedGenres !== null && storedExcludedGenres !== undefined
         ? parseStringList(storedExcludedGenres)
-        : memoryPreferences.excludedGenres;
+        : defaults.excludedGenres;
 
     const excludedTags =
       storedExcludedTags !== null && storedExcludedTags !== undefined
         ? parseStringList(storedExcludedTags)
-        : memoryPreferences.excludedTags;
+        : defaults.excludedTags;
 
     let enabledFormats =
-      memoryPreferences.enabledFormats ?? [...DEFAULT_ENABLED_FORMATS];
+      defaults.enabledFormats ?? [...DEFAULT_ENABLED_FORMATS];
     if (storedEnabledFormats !== null && storedEnabledFormats !== undefined) {
       const parsedFormats = normalizeFormatsList(storedEnabledFormats);
       if (parsedFormats.length > 0) {
@@ -401,6 +413,10 @@ async function hydratePreferencesFromStore(): Promise<AtsuUserPreferences> {
     // Retain current in-memory preferences on store failure
   }
 
+  if (hydrationGeneration !== expectedGeneration) {
+    return memoryPreferences;
+  }
+
   isHydrated = true;
   return memoryPreferences;
 }
@@ -416,10 +432,16 @@ export async function getUserPreferences(): Promise<AtsuUserPreferences> {
   if (inflightHydration) {
     return inflightHydration;
   }
-  inflightHydration = hydratePreferencesFromStore().finally(() => {
-    inflightHydration = null;
-  });
-  return inflightHydration;
+  const expectedGeneration = hydrationGeneration;
+  const promise = hydratePreferencesFromStore(expectedGeneration).finally(
+    () => {
+      if (inflightHydration === promise) {
+        inflightHydration = null;
+      }
+    }
+  );
+  inflightHydration = promise;
+  return promise;
 }
 
 export async function getImageFormatPreference(): Promise<ImageQualityFormat> {
