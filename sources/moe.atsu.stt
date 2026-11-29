@@ -814,20 +814,24 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/atsu/constants.js
+  // __temp__/sources/moe.atsu/constants.js
   var require_constants = __commonJS({
-    "__temp__/runners/atsu/constants.js"(exports) {
+    "__temp__/sources/moe.atsu/constants.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.ATSU_SORT_OPTIONS = exports.ATSU_STATUSES = exports.ATSU_FORMATS = exports.ATSU_THEMES = exports.ATSU_GENRES = exports.IMAGE_FORMAT_OPTIONS = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.PAGE_IMAGE_HEADERS = exports.WEBP_ACCEPT_HEADER = exports.IMAGE_HEADERS = exports.DEFAULT_HEADERS = exports.STANDARD_HEADERS = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CONTENT_URL_REGEX = exports.NOVEL_URL_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CDN_STATIC_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.ATSU_THEMES = exports.ATSU_GENRES = exports.IMAGE_FORMAT_OPTIONS = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.PAGE_IMAGE_HEADERS = exports.WEBP_ACCEPT_HEADER = exports.IMAGE_HEADERS = exports.DEFAULT_HEADERS = exports.STANDARD_HEADERS = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.OFFICIAL_APP_IMAGE_HEADERS = exports.OFFICIAL_APP_API_HEADERS = exports.OFFICIAL_APP_IMAGE_USER_AGENT = exports.OFFICIAL_APP_API_USER_AGENT = exports.SELECTED_OFFICIAL_APP_DEVICE = exports.OFFICIAL_APP_DEVICE_PROFILES = exports.OFFICIAL_APP_VERSION = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CONTENT_URL_REGEX = exports.NOVEL_URL_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CDN_STATIC_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.ATSU_SORT_OPTIONS = exports.ATSU_STATUSES = exports.ATSU_FORMATS = void 0;
+      exports.formatOfficialAppUserAgent = formatOfficialAppUserAgent;
       exports.normalizeConnectionBrowsingMode = normalizeConnectionBrowsingMode;
+      exports.normalizeChapterCacheBuffer = normalizeChapterCacheBuffer;
+      exports.getChapterCacheBufferMs = getChapterCacheBufferMs;
       exports.getImageHeadersForMode = getImageHeadersForMode;
       exports.getApiHeadersForMode = getApiHeadersForMode;
       exports.SOURCE_ID = "moe.atsu";
       exports.SOURCE_NAME = "Atsumaru";
-      exports.SOURCE_VERSION = 2.7;
+      exports.SOURCE_VERSION = 2.8;
       exports.BASE_URL = "https://atsu.moe";
       exports.API_BASE = "https://atsu.moe/api";
       exports.SEARCH_ENDPOINT = `${exports.BASE_URL}/collections/manga/documents/search`;
@@ -846,8 +850,46 @@ var SourcePackage = (() => {
       exports.CONNECTION_BROWSING_MODE_OPTIONS = [
         { id: "mobile_safari", title: "Mobile Safari Mimicry (Recommended)" },
         { id: "standard_native", title: "Standard / Native" },
-        { id: "strict_browser", title: "Strict Browser" }
+        { id: "strict_browser", title: "Strict Browser" },
+        { id: "official_app", title: "Mimic Official App" }
       ];
+      exports.DEFAULT_CHAPTER_CACHE_BUFFER = "5m";
+      exports.CHAPTER_CACHE_BUFFER_OPTIONS = [
+        { id: "off", title: "Off (No Buffer)" },
+        { id: "5m", title: "5 Minutes Buffer (Default)" },
+        { id: "15m", title: "15 Minutes Buffer" }
+      ];
+      exports.CHAPTER_CACHE_BUFFER_DURATION_MS = Object.freeze({
+        off: 0,
+        "5m": 5 * 60 * 1e3,
+        "15m": 15 * 60 * 1e3
+      });
+      exports.OFFICIAL_APP_VERSION = "1.0.61";
+      exports.OFFICIAL_APP_DEVICE_PROFILES = Object.freeze([
+        Object.freeze({ manufacturer: "Google", model: "Pixel 9", release: "15" }),
+        Object.freeze({ manufacturer: "Samsung", model: "SM-S931B", release: "15" }),
+        Object.freeze({ manufacturer: "OnePlus", model: "CPH2653", release: "15" }),
+        Object.freeze({
+          manufacturer: "Motorola",
+          model: "moto g84 5G",
+          release: "14"
+        })
+      ]);
+      function formatOfficialAppUserAgent(profile) {
+        return `AtsuAndroid/${exports.OFFICIAL_APP_VERSION} (${profile.manufacturer} ${profile.model}; Android ${profile.release})`;
+      }
+      var _a;
+      exports.SELECTED_OFFICIAL_APP_DEVICE = (_a = exports.OFFICIAL_APP_DEVICE_PROFILES[Math.floor(Math.random() * exports.OFFICIAL_APP_DEVICE_PROFILES.length)]) != null ? _a : exports.OFFICIAL_APP_DEVICE_PROFILES[0];
+      exports.OFFICIAL_APP_API_USER_AGENT = formatOfficialAppUserAgent(exports.SELECTED_OFFICIAL_APP_DEVICE);
+      exports.OFFICIAL_APP_IMAGE_USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36";
+      exports.OFFICIAL_APP_API_HEADERS = Object.freeze({
+        "User-Agent": exports.OFFICIAL_APP_API_USER_AGENT
+      });
+      exports.OFFICIAL_APP_IMAGE_HEADERS = Object.freeze({
+        "User-Agent": exports.OFFICIAL_APP_IMAGE_USER_AGENT,
+        Referer: exports.REFERER_URL,
+        Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+      });
       exports.MOBILE_SAFARI_IMAGE_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
         Referer: exports.REFERER_URL,
@@ -893,10 +935,19 @@ var SourcePackage = (() => {
         "Cache-Control": "no-cache"
       });
       function normalizeConnectionBrowsingMode(raw) {
-        if (raw === "standard_native" || raw === "strict_browser" || raw === "mobile_safari") {
+        if (raw === "standard_native" || raw === "strict_browser" || raw === "mobile_safari" || raw === "official_app") {
           return raw;
         }
         return exports.DEFAULT_CONNECTION_BROWSING_MODE;
+      }
+      function normalizeChapterCacheBuffer(raw) {
+        if (raw === "off" || raw === "5m" || raw === "15m") {
+          return raw;
+        }
+        return exports.DEFAULT_CHAPTER_CACHE_BUFFER;
+      }
+      function getChapterCacheBufferMs(option) {
+        return exports.CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
       }
       function getImageHeadersForMode(mode) {
         switch (normalizeConnectionBrowsingMode(mode)) {
@@ -904,6 +955,8 @@ var SourcePackage = (() => {
             return { ...exports.STANDARD_NATIVE_IMAGE_HEADERS };
           case "strict_browser":
             return { ...exports.STRICT_BROWSER_IMAGE_HEADERS };
+          case "official_app":
+            return { ...exports.OFFICIAL_APP_IMAGE_HEADERS };
           case "mobile_safari":
           default:
             return { ...exports.MOBILE_SAFARI_IMAGE_HEADERS };
@@ -915,6 +968,8 @@ var SourcePackage = (() => {
             return { ...exports.STANDARD_NATIVE_API_HEADERS };
           case "strict_browser":
             return { ...exports.STRICT_BROWSER_API_HEADERS };
+          case "official_app":
+            return { ...exports.OFFICIAL_APP_API_HEADERS };
           case "mobile_safari":
           default:
             return { ...exports.MOBILE_SAFARI_API_HEADERS };
@@ -928,6 +983,7 @@ var SourcePackage = (() => {
       exports.PREF_KEYS = {
         IMAGE_FORMAT: "atsu_pref_image_format",
         CONNECTION_BROWSING_MODE: "connection_browsing_mode",
+        CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
         DEDUPLICATE_CHAPTERS: "atsu_pref_deduplicate_chapters",
         SCANLATOR_WHITELIST: "atsu_pref_scanlator_whitelist",
         SHOW_NSFW: "atsu_pref_show_nsfw",
@@ -1112,14 +1168,15 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/atsu/preferences.js
+  // __temp__/sources/moe.atsu/preferences.js
   var require_preferences = __commonJS({
-    "__temp__/runners/atsu/preferences.js"(exports) {
+    "__temp__/sources/moe.atsu/preferences.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = void 0;
+      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.normalizeChapterCacheBuffer = exports.getImageHeadersForMode = exports.getChapterCacheBufferMs = exports.getApiHeadersForMode = void 0;
+      exports.registerPreferencesInvalidationListener = registerPreferencesInvalidationListener;
       exports.invalidatePreferencesCache = invalidatePreferencesCache;
       exports.hasNsfwRating = hasNsfwRating;
       exports.parseStringList = parseStringList;
@@ -1129,6 +1186,8 @@ var SourcePackage = (() => {
       exports.getUserPreferences = getUserPreferences;
       exports.getImageFormatPreference = getImageFormatPreference;
       exports.getConnectionBrowsingMode = getConnectionBrowsingMode;
+      exports.getChapterCacheBuffer = getChapterCacheBuffer;
+      exports.getChapterCacheBufferDurationMs = getChapterCacheBufferDurationMs;
       exports.getShowNsfwPreference = getShowNsfwPreference;
       exports.buildSettingsForm = buildSettingsForm;
       exports.updateUserPreferences = updateUserPreferences;
@@ -1137,8 +1196,14 @@ var SourcePackage = (() => {
       Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getApiHeadersForMode;
       } });
+      Object.defineProperty(exports, "getChapterCacheBufferMs", { enumerable: true, get: function() {
+        return constants_js_1.getChapterCacheBufferMs;
+      } });
       Object.defineProperty(exports, "getImageHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getImageHeadersForMode;
+      } });
+      Object.defineProperty(exports, "normalizeChapterCacheBuffer", { enumerable: true, get: function() {
+        return constants_js_1.normalizeChapterCacheBuffer;
       } });
       Object.defineProperty(exports, "normalizeConnectionBrowsingMode", { enumerable: true, get: function() {
         return constants_js_1.normalizeConnectionBrowsingMode;
@@ -1155,6 +1220,10 @@ var SourcePackage = (() => {
         title: opt.title
       }));
       var UI_CONNECTION_BROWSING_MODE_OPTIONS = constants_js_1.CONNECTION_BROWSING_MODE_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var UI_CHAPTER_CACHE_BUFFER_OPTIONS = constants_js_1.CHAPTER_CACHE_BUFFER_OPTIONS.map((opt) => ({
         id: opt.id,
         title: opt.title
       }));
@@ -1177,6 +1246,7 @@ var SourcePackage = (() => {
       var memoryPreferences = {
         imageFormat: "webp",
         connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
+        chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
         deduplicateChapters: true,
         scanlatorWhitelist: ["Asura", "Official"],
         showNsfw: false,
@@ -1187,9 +1257,27 @@ var SourcePackage = (() => {
       };
       var isHydrated = false;
       var inflightHydration = null;
+      var preferenceInvalidationListeners = /* @__PURE__ */ new Set();
+      function registerPreferencesInvalidationListener(listener) {
+        preferenceInvalidationListeners.add(listener);
+        return () => {
+          preferenceInvalidationListeners.delete(listener);
+        };
+      }
       function invalidatePreferencesCache() {
         isHydrated = false;
         inflightHydration = null;
+        memoryPreferences = {
+          ...memoryPreferences,
+          connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
+          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
+        };
+        for (const listener of preferenceInvalidationListeners) {
+          try {
+            listener();
+          } catch {
+          }
+        }
       }
       function hasObjectStore() {
         return typeof ObjectStore !== "undefined" && ObjectStore !== null;
@@ -1337,15 +1425,16 @@ var SourcePackage = (() => {
         return Array.from(unique);
       }
       async function hydratePreferencesFromStore() {
-        var _a, _b;
+        var _a, _b, _c;
         if (!hasObjectStore()) {
           isHydrated = true;
           return memoryPreferences;
         }
         try {
-          const [storedFormat, storedBrowsingMode, storedDedup, storedWhitelist, storedRatings, storedLegacyNsfw, storedExcludedGenres, storedExcludedTags, storedEnabledFormats] = await Promise.all([
+          const [storedFormat, storedBrowsingMode, storedChapterCacheBuffer, storedDedup, storedWhitelist, storedRatings, storedLegacyNsfw, storedExcludedGenres, storedExcludedTags, storedEnabledFormats] = await Promise.all([
             ObjectStore.string(constants_js_1.PREF_KEYS.IMAGE_FORMAT).catch(() => null),
             ObjectStore.string(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
+            ObjectStore.string(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.DEDUPLICATE_CHAPTERS).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.SCANLATOR_WHITELIST).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.CONTENT_RATINGS).catch(() => null),
@@ -1356,6 +1445,7 @@ var SourcePackage = (() => {
           ]);
           const imageFormat = storedFormat === "webp" || storedFormat === "original" ? storedFormat : memoryPreferences.imageFormat;
           const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : (_a = memoryPreferences.connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
+          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : (_b = memoryPreferences.chapterCacheBuffer) != null ? _b : constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
           let deduplicateChapters = memoryPreferences.deduplicateChapters;
           if (typeof storedDedup === "boolean") {
             deduplicateChapters = storedDedup;
@@ -1377,7 +1467,7 @@ var SourcePackage = (() => {
           }
           const excludedGenres = storedExcludedGenres !== null && storedExcludedGenres !== void 0 ? parseStringList(storedExcludedGenres) : memoryPreferences.excludedGenres;
           const excludedTags = storedExcludedTags !== null && storedExcludedTags !== void 0 ? parseStringList(storedExcludedTags) : memoryPreferences.excludedTags;
-          let enabledFormats = (_b = memoryPreferences.enabledFormats) != null ? _b : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
+          let enabledFormats = (_c = memoryPreferences.enabledFormats) != null ? _c : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
           if (storedEnabledFormats !== null && storedEnabledFormats !== void 0) {
             const parsedFormats = normalizeFormatsList(storedEnabledFormats);
             if (parsedFormats.length > 0) {
@@ -1388,6 +1478,7 @@ var SourcePackage = (() => {
           memoryPreferences = {
             imageFormat,
             connectionBrowsingMode,
+            chapterCacheBuffer,
             deduplicateChapters,
             scanlatorWhitelist,
             showNsfw,
@@ -1420,14 +1511,23 @@ var SourcePackage = (() => {
         var _a;
         return (_a = (await getUserPreferences()).connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
       }
+      async function getChapterCacheBuffer() {
+        var _a;
+        return (_a = (await getUserPreferences()).chapterCacheBuffer) != null ? _a : constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
+      }
+      async function getChapterCacheBufferDurationMs() {
+        const option = await getChapterCacheBuffer();
+        return (0, constants_js_1.getChapterCacheBufferMs)(option);
+      }
       async function getShowNsfwPreference() {
         return (await getUserPreferences()).showNsfw;
       }
       async function buildSettingsForm() {
-        var _a, _b;
+        var _a, _b, _c;
         const prefs = await getUserPreferences();
         const whitelistString = prefs.scanlatorWhitelist.join(", ");
         const currentBrowsingMode = (_a = prefs.connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
+        const currentChapterCacheBuffer = (_b = prefs.chapterCacheBuffer) != null ? _b : constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
         const connectionBrowsingModePickerProps = {
           id: constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE,
           title: "Connection / Browsing Mode",
@@ -1437,11 +1537,20 @@ var SourcePackage = (() => {
           currentValue: currentBrowsingMode,
           defaultValue: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE
         };
+        const chapterCacheBufferPickerProps = {
+          id: constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER,
+          title: "Chapter Page Cache Buffer",
+          description: "Reuses recently fetched chapter page lists in memory for a short window to avoid duplicate /api/read/chapter requests.",
+          type: PreferenceType.SELECT,
+          options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
+          currentValue: currentChapterCacheBuffer,
+          defaultValue: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
+        };
         return {
           sections: [
             {
               header: "Reader & Image Settings",
-              footer: "Select WebP to conserve bandwidth and battery, or Original / AVIF for maximum image resolution. Controls the HTTP header fingerprint sent to Atsumaru and its image CDN to prevent Cloudflare edge throttling and connection resets.",
+              footer: "Select WebP to conserve bandwidth and battery, or Original / AVIF for maximum image resolution. Controls the HTTP header fingerprint sent to Atsumaru and its image CDN to prevent Cloudflare edge throttling and connection resets, and configures in-memory chapter page list buffering.",
               views: [
                 (0, toolchain_1.UIPicker)({
                   id: constants_js_1.PREF_KEYS.IMAGE_FORMAT,
@@ -1450,7 +1559,8 @@ var SourcePackage = (() => {
                   currentValue: prefs.imageFormat,
                   defaultValue: "webp"
                 }),
-                (0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps)
+                (0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps),
+                (0, toolchain_1.UIPicker)(chapterCacheBufferPickerProps)
               ]
             },
             {
@@ -1522,7 +1632,7 @@ var SourcePackage = (() => {
                   options: UI_FORMAT_PREFERENCE_OPTIONS,
                   exclude: false,
                   currentValue: {
-                    include: (_b = prefs.enabledFormats) != null ? _b : [...constants_js_1.DEFAULT_ENABLED_FORMATS],
+                    include: (_c = prefs.enabledFormats) != null ? _c : [...constants_js_1.DEFAULT_ENABLED_FORMATS],
                     exclude: []
                   },
                   defaultValue: {
@@ -1536,14 +1646,18 @@ var SourcePackage = (() => {
         };
       }
       async function updateUserPreferences(data) {
-        var _a, _b;
+        var _a, _b, _c;
         if (!isRecord(data)) {
           return;
         }
+        const current = isHydrated ? memoryPreferences : await getUserPreferences();
         invalidatePreferencesCache();
-        let { imageFormat, connectionBrowsingMode, deduplicateChapters, scanlatorWhitelist, showNsfw, contentRatings, excludedGenres, excludedTags, enabledFormats } = memoryPreferences;
+        let { imageFormat, connectionBrowsingMode, chapterCacheBuffer, deduplicateChapters, scanlatorWhitelist, showNsfw, contentRatings, excludedGenres, excludedTags, enabledFormats } = current;
         if (!connectionBrowsingMode) {
           connectionBrowsingMode = constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
+        }
+        if (!chapterCacheBuffer) {
+          chapterCacheBuffer = constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER;
         }
         if (!enabledFormats || enabledFormats.length === 0) {
           enabledFormats = [...constants_js_1.DEFAULT_ENABLED_FORMATS];
@@ -1563,6 +1677,14 @@ var SourcePackage = (() => {
           connectionBrowsingMode = (0, constants_js_1.normalizeConnectionBrowsingMode)(rawBrowsingMode);
           if (storeAvailable) {
             writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE, connectionBrowsingMode).catch(() => {
+            }));
+          }
+        }
+        const rawChapterCacheBuffer = (_b = data[constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER]) != null ? _b : data["atsu_pref_chapter_cache_buffer"];
+        if (typeof rawChapterCacheBuffer === "string") {
+          chapterCacheBuffer = (0, constants_js_1.normalizeChapterCacheBuffer)(rawChapterCacheBuffer);
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER, chapterCacheBuffer).catch(() => {
             }));
           }
         }
@@ -1620,7 +1742,7 @@ var SourcePackage = (() => {
             }));
           }
         }
-        const rawEnabledFormats = (_b = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _b : data["atsu_pref_formats"];
+        const rawEnabledFormats = (_c = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _c : data["atsu_pref_formats"];
         if (rawEnabledFormats !== void 0 && rawEnabledFormats !== null) {
           const parsedFormats = normalizeFormatsList(rawEnabledFormats);
           enabledFormats = parsedFormats.length > 0 ? parsedFormats : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
@@ -1632,6 +1754,7 @@ var SourcePackage = (() => {
         memoryPreferences = {
           imageFormat,
           connectionBrowsingMode,
+          chapterCacheBuffer,
           deduplicateChapters,
           scanlatorWhitelist,
           showNsfw,
@@ -1648,9 +1771,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/atsu/api.js
+  // __temp__/sources/moe.atsu/api.js
   var require_api = __commonJS({
-    "__temp__/runners/atsu/api.js"(exports) {
+    "__temp__/sources/moe.atsu/api.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -1788,6 +1911,7 @@ var SourcePackage = (() => {
       }
       var MANGA_CACHE_TTL_MS = 1e4;
       var MANGA_CACHE_MAX_ENTRIES = 10;
+      var PAGE_CACHE_MAX_ENTRIES = 32;
       var GENRE_LOOKUP = new Map(constants_js_1.ATSU_GENRES.map((g) => [g.id, g.title]));
       var THEME_LOOKUP = new Map(constants_js_1.ATSU_THEMES.map((t) => [t.id, t.title]));
       var filterContextCacheStandard = /* @__PURE__ */ new WeakMap();
@@ -2679,21 +2803,18 @@ var SourcePackage = (() => {
           __publicField(this, "client");
           __publicField(this, "mangaCache", /* @__PURE__ */ new Map());
           __publicField(this, "inflightMangaRequests", /* @__PURE__ */ new Map());
+          __publicField(this, "pageCache", /* @__PURE__ */ new Map());
+          (0, preferences_js_1.registerPreferencesInvalidationListener)(() => {
+            this.clearChapterPageCache();
+          });
           if (client) {
             this.client = client;
             return;
           }
           const builder = new toolchain_1.NetworkClientBuilder().setRateLimit(constants_js_1.RATE_LIMIT_PER_SECOND, 1).setTimeout(2e4).setMaxRetries(2);
-          for (const [key, value] of Object.entries(constants_js_1.DEFAULT_HEADERS)) {
-            builder.addHeader(key, value);
-          }
           builder.addRequestInterceptor(async (request) => {
-            var _a;
             const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
-            request.headers = {
-              ...(_a = request.headers) != null ? _a : {},
-              ...(0, constants_js_1.getApiHeadersForMode)(mode)
-            };
+            request.headers = (0, constants_js_1.getApiHeadersForMode)(mode);
             return request;
           });
           builder.addResponseInterceptor(async (response) => {
@@ -2703,6 +2824,9 @@ var SourcePackage = (() => {
             return response;
           });
           this.client = builder.build();
+        }
+        clearChapterPageCache() {
+          this.pageCache.clear();
         }
         async getJson(url, params) {
           var _a;
@@ -3322,7 +3446,8 @@ var SourcePackage = (() => {
           };
         }
         /**
-         * Retrieves ordered chapter page URLs from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`.
+         * Retrieves ordered chapter page URLs from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`,
+         * using the configurable in-memory TTL cache buffer when enabled.
          */
         async fetchChapterPages(mangaId, chapterId) {
           var _a;
@@ -3330,6 +3455,17 @@ var SourcePackage = (() => {
           const cleanChapterId = String(chapterId != null ? chapterId : "").trim();
           if (!cleanChapterId) {
             throw new Error("Chapter ID cannot be empty.");
+          }
+          const cacheKey = `${cleanMangaId}:${cleanChapterId}`;
+          const ttlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
+          if (ttlMs > 0) {
+            const cached = this.pageCache.get(cacheKey);
+            if (cached && Date.now() - cached.fetchedAt < ttlMs) {
+              return cached.pages;
+            }
+            if (cached) {
+              this.pageCache.delete(cacheKey);
+            }
           }
           const [prefs, response] = await Promise.all([
             (0, preferences_js_1.getUserPreferences)(),
@@ -3364,6 +3500,21 @@ var SourcePackage = (() => {
               }
             };
           }
+          const activeTtlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
+          if (activeTtlMs > 0) {
+            if (this.pageCache.has(cacheKey)) {
+              this.pageCache.delete(cacheKey);
+            } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
+              const oldestKey = this.pageCache.keys().next().value;
+              if (oldestKey !== void 0) {
+                this.pageCache.delete(oldestKey);
+              }
+            }
+            this.pageCache.set(cacheKey, {
+              fetchedAt: Date.now(),
+              pages: result
+            });
+          }
           return result;
         }
         /**
@@ -3390,9 +3541,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/atsu/filters.js
+  // __temp__/sources/moe.atsu/filters.js
   var require_filters = __commonJS({
-    "__temp__/runners/atsu/filters.js"(exports) {
+    "__temp__/sources/moe.atsu/filters.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -3605,14 +3756,14 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/atsu/index.js
-  var require_atsu = __commonJS({
-    "__temp__/runners/atsu/index.js"(exports) {
+  // __temp__/sources/moe.atsu/index.js
+  var require_moe = __commonJS({
+    "__temp__/sources/moe.atsu/index.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.getItemEffectiveFormat = void 0;
+      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.getItemEffectiveFormat = void 0;
       var toolchain_1 = require_dist();
       var api_js_1 = require_api();
       var constants_js_1 = require_constants();
@@ -3880,6 +4031,7 @@ var SourcePackage = (() => {
           __publicField(this, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
           __publicField(this, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
           __publicField(this, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
+          __publicField(this, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
           __publicField(this, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
           this.api = api instanceof api_js_1.AtsuApiClient ? api : new api_js_1.AtsuApiClient();
         }
@@ -4095,11 +4247,12 @@ var SourcePackage = (() => {
       __publicField(_Target, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
       __publicField(_Target, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
       __publicField(_Target, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
+      __publicField(_Target, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
       __publicField(_Target, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
       var Target = _Target;
       exports.default = Target;
       exports.Target = Target;
-      Target.info.version = 2.7;
+      Target.info.version = 2.8;
       var api_js_2 = require_api();
       Object.defineProperty(exports, "getItemEffectiveFormat", { enumerable: true, get: function() {
         return api_js_2.getItemEffectiveFormat;
@@ -4112,29 +4265,15 @@ var SourcePackage = (() => {
         return constants_js_2.getImageHeadersForMode;
       } });
       var preferences_js_2 = require_preferences();
+      Object.defineProperty(exports, "getChapterCacheBufferDurationMs", { enumerable: true, get: function() {
+        return preferences_js_2.getChapterCacheBufferDurationMs;
+      } });
       Object.defineProperty(exports, "getConnectionBrowsingMode", { enumerable: true, get: function() {
         return preferences_js_2.getConnectionBrowsingMode;
       } });
       Object.defineProperty(exports, "invalidatePreferencesCache", { enumerable: true, get: function() {
         return preferences_js_2.invalidatePreferencesCache;
       } });
-    }
-  });
-
-  // __temp__/sources/moe.atsu/index.js
-  var require_moe = __commonJS({
-    "__temp__/sources/moe.atsu/index.js"(exports) {
-      "use strict";
-      init_Buffer();
-      init_process();
-      var __importDefault = exports && exports.__importDefault || function(mod) {
-        return mod && mod.__esModule ? mod : { "default": mod };
-      };
-      Object.defineProperty(exports, "__esModule", { value: true });
-      exports.Target = void 0;
-      var index_js_1 = __importDefault(require_atsu());
-      exports.Target = index_js_1.default;
-      exports.default = index_js_1.default;
     }
   });
 
@@ -4146,7 +4285,7 @@ var SourcePackage = (() => {
       var runtime = require_runtime();
       var sourceModule = require_moe();
       var cls = runtime.resolveDefaultExport(sourceModule);
-      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 2.7, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
+      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 2.8, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
       exports.SourceConfiguration = null;
       exports.bootstrap = function bootstrap() {
         var args = null;

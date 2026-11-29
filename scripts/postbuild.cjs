@@ -2,41 +2,23 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const distSourcesAtsuStt = path.join(root, "dist", "sources", "moe.atsu.stt");
-const distRootAtsuStt = path.join(root, "dist", "moe.atsu.stt");
-const distSourcesImhentaiStt = path.join(
-  root,
-  "dist",
-  "sources",
-  "org.imhentai.stt"
-);
-const distRootImhentaiStt = path.join(root, "dist", "org.imhentai.stt");
-const distSourcesNovelfullStt = path.join(
-  root,
-  "dist",
-  "sources",
-  "org.novelfull.stt"
-);
-const distRootNovelfullStt = path.join(root, "dist", "org.novelfull.stt");
-const sourcesJsonPath = path.join(root, "dist", "sources.json");
+const distDir = path.join(root, "dist");
+const distSourcesDir = path.join(distDir, "sources");
+const sourcesJsonPath = path.join(distDir, "sources.json");
 const rootSourcesDir = path.join(root, "sources");
-const rootNovelfullStt = path.join(rootSourcesDir, "org.novelfull.stt");
 const rootSourcesJsonPath = path.join(root, "sources.json");
 
-// 1. Ensure .stt files are available in both dist/ and dist/sources/,
-// and sync ONLY org.novelfull.stt to root sources/ for GitHub Pages deployment
-if (fs.existsSync(distSourcesAtsuStt)) {
-  fs.copyFileSync(distSourcesAtsuStt, distRootAtsuStt);
-}
-if (fs.existsSync(distSourcesImhentaiStt)) {
-  fs.copyFileSync(distSourcesImhentaiStt, distRootImhentaiStt);
-}
-if (fs.existsSync(distSourcesNovelfullStt)) {
-  fs.copyFileSync(distSourcesNovelfullStt, distRootNovelfullStt);
+// 1. Ensure all compiled .stt files are synced to dist/ and root sources/ for GitHub Pages deployment
+if (fs.existsSync(distSourcesDir)) {
   if (!fs.existsSync(rootSourcesDir)) {
     fs.mkdirSync(rootSourcesDir, { recursive: true });
   }
-  fs.copyFileSync(distSourcesNovelfullStt, rootNovelfullStt);
+  for (const file of fs.readdirSync(distSourcesDir)) {
+    if (!file.endsWith(".stt")) continue;
+    const srcPath = path.join(distSourcesDir, file);
+    fs.copyFileSync(srcPath, path.join(distDir, file));
+    fs.copyFileSync(srcPath, path.join(rootSourcesDir, file));
+  }
 }
 
 // 2. Ensure assets/ and dist/assets/ contain Atsu.png, imhentai.png, and novelfull.png

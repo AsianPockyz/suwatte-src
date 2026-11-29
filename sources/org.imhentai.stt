@@ -814,9 +814,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/types.js
+  // __temp__/sources/org.imhentai/types.js
   var require_types2 = __commonJS({
-    "__temp__/runners/imhentai/types.js"(exports) {
+    "__temp__/sources/org.imhentai/types.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -826,9 +826,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/constants.js
+  // __temp__/sources/org.imhentai/constants.js
   var require_constants = __commonJS({
-    "__temp__/runners/imhentai/constants.js"(exports) {
+    "__temp__/sources/org.imhentai/constants.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -1188,9 +1188,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/filters.js
+  // __temp__/sources/org.imhentai/filters.js
   var require_filters = __commonJS({
-    "__temp__/runners/imhentai/filters.js"(exports) {
+    "__temp__/sources/org.imhentai/filters.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -1258,9 +1258,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/preferences.js
+  // __temp__/sources/org.imhentai/preferences.js
   var require_preferences = __commonJS({
-    "__temp__/runners/imhentai/preferences.js"(exports) {
+    "__temp__/sources/org.imhentai/preferences.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -1964,9 +1964,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // node_modules/cheerio/index.js
+  // vendor/cheerio/index.js
   var require_cheerio = __commonJS({
-    "node_modules/cheerio/index.js"(exports, module) {
+    "vendor/cheerio/index.js"(exports, module) {
       "use strict";
       init_Buffer();
       init_process();
@@ -2873,9 +2873,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/api.js
+  // __temp__/sources/org.imhentai/api.js
   var require_api = __commonJS({
-    "__temp__/runners/imhentai/api.js"(exports) {
+    "__temp__/sources/org.imhentai/api.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -3079,9 +3079,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/discovery.js
+  // __temp__/sources/org.imhentai/discovery.js
   var require_discovery = __commonJS({
-    "__temp__/runners/imhentai/discovery.js"(exports) {
+    "__temp__/sources/org.imhentai/discovery.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -3371,9 +3371,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/scraper.js
+  // __temp__/sources/org.imhentai/scraper.js
   var require_scraper = __commonJS({
-    "__temp__/runners/imhentai/scraper.js"(exports) {
+    "__temp__/sources/org.imhentai/scraper.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -4482,9 +4482,9 @@ var SourcePackage = (() => {
     }
   });
 
-  // __temp__/runners/imhentai/index.js
-  var require_imhentai = __commonJS({
-    "__temp__/runners/imhentai/index.js"(exports) {
+  // __temp__/sources/org.imhentai/index.js
+  var require_org = __commonJS({
+    "__temp__/sources/org.imhentai/index.js"(exports) {
       "use strict";
       init_Buffer();
       init_process();
@@ -4770,78 +4770,6 @@ var SourcePackage = (() => {
       Object.defineProperty(exports, "parseRelatedGalleryCards", { enumerable: true, get: function() {
         return scraper_js_2.parseRelatedGalleryCards;
       } });
-    }
-  });
-
-  // __temp__/sources/org.imhentai/index.js
-  var require_org = __commonJS({
-    "__temp__/sources/org.imhentai/index.js"(exports) {
-      "use strict";
-      init_Buffer();
-      init_process();
-      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
-        if (k2 === void 0) k2 = k;
-        var desc = Object.getOwnPropertyDescriptor(m, k);
-        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-          desc = { enumerable: true, get: function() {
-            return m[k];
-          } };
-        }
-        Object.defineProperty(o, k2, desc);
-      }) : (function(o, m, k, k2) {
-        if (k2 === void 0) k2 = k;
-        o[k2] = m[k];
-      }));
-      var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
-        Object.defineProperty(o, "default", { enumerable: true, value: v });
-      }) : function(o, v) {
-        o["default"] = v;
-      });
-      var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
-        var ownKeys = function(o) {
-          ownKeys = Object.getOwnPropertyNames || function(o2) {
-            var ar = [];
-            for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
-            return ar;
-          };
-          return ownKeys(o);
-        };
-        return function(mod) {
-          if (mod && mod.__esModule) return mod;
-          var result = {};
-          if (mod != null) {
-            for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-          }
-          __setModuleDefault(result, mod);
-          return result;
-        };
-      })();
-      Object.defineProperty(exports, "__esModule", { value: true });
-      exports.parseGalleryDetail = exports.parseGalleryCards = exports.parseChapterPagesFromHtml = exports.mapCardsToItems = exports.filterAndMapGalleryCards = exports.extractPageResolutionMeta = exports.buildChapterPagesFromMeta = exports.Target = void 0;
-      var index_js_1 = __importStar(require_imhentai());
-      exports.Target = index_js_1.default;
-      Object.defineProperty(exports, "buildChapterPagesFromMeta", { enumerable: true, get: function() {
-        return index_js_1.buildChapterPagesFromMeta;
-      } });
-      Object.defineProperty(exports, "extractPageResolutionMeta", { enumerable: true, get: function() {
-        return index_js_1.extractPageResolutionMeta;
-      } });
-      Object.defineProperty(exports, "filterAndMapGalleryCards", { enumerable: true, get: function() {
-        return index_js_1.filterAndMapGalleryCards;
-      } });
-      Object.defineProperty(exports, "mapCardsToItems", { enumerable: true, get: function() {
-        return index_js_1.mapCardsToItems;
-      } });
-      Object.defineProperty(exports, "parseChapterPagesFromHtml", { enumerable: true, get: function() {
-        return index_js_1.parseChapterPagesFromHtml;
-      } });
-      Object.defineProperty(exports, "parseGalleryCards", { enumerable: true, get: function() {
-        return index_js_1.parseGalleryCards;
-      } });
-      Object.defineProperty(exports, "parseGalleryDetail", { enumerable: true, get: function() {
-        return index_js_1.parseGalleryDetail;
-      } });
-      exports.default = index_js_1.default;
     }
   });
 
