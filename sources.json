@@ -1,6 +1,6 @@
 {
   "catalogVersion": 2,
-  "generatedAt": "2026-11-29T18:23:24.938Z",
+  "generatedAt": "2026-11-29T18:32:56.917Z",
   "listName": "Atsumaru Source",
   "sources": [
     {
@@ -42,7 +42,7 @@
     {
       "id": "org.novelfull",
       "name": "NovelFull",
-      "version": 1.9,
+      "version": 2,
       "website": "https://novelfull.com",
       "rating": 0,
       "thumbnail": "novelfull.png",

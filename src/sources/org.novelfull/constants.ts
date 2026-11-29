@@ -9,7 +9,7 @@ export { ContentRating };
 
 export const SOURCE_ID = "org.novelfull";
 export const SOURCE_NAME = "NovelFull";
-export const SOURCE_VERSION = 1.9;
+export const SOURCE_VERSION = 2.0;
 export const BASE_URL = "https://novelfull.com";
 export const VARIANT_ID = "org.novelfull";
 export const THUMBNAIL_FILENAME = "novelfull.png";
@@ -32,13 +32,11 @@ export const DEFAULT_USER_AGENT =
 export const STANDARD_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "User-Agent": DEFAULT_USER_AGENT,
   Referer: REFERER_URL,
-  Origin: ORIGIN_URL,
 });
 
 export const DEFAULT_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "User-Agent": DEFAULT_USER_AGENT,
   Referer: REFERER_URL,
-  Origin: ORIGIN_URL,
   Accept:
     "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
   "Accept-Language": "en-US,en;q=0.9",
@@ -55,7 +53,6 @@ export const AJAX_HEADERS: Readonly<Record<string, string>> = Object.freeze({
 export const IMAGE_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "User-Agent": DEFAULT_USER_AGENT,
   Referer: REFERER_URL,
-  Origin: ORIGIN_URL,
 });
 
 export const STATIC_CONFIGURATION: NovelFullSourceConfiguration = Object.freeze({
@@ -84,6 +81,8 @@ export const TRIM_SLASHES_REGEX = /^\/+|\/+$/g;
 export const HTML_EXT_REGEX = /\.html$/i;
 export const HTTP_PREFIX_REGEX = /^http:\/\//i;
 export const PROTOCOL_RELATIVE_REGEX = /^\/\//;
+export const NOVELFULL_NET_ORIGIN_REGEX = /^https:\/\/(?:www\.)?novelfull\.net\b/i;
+export const URL_ORIGIN_REGEX = /^https?:\/\/[^/]+/i;
 export const WHITESPACE_REGEX = /\s+/g;
 export const WORD_TOKEN_REGEX = /[a-z0-9]+/g;
 export const NON_ALPHANUMERIC_SLUG_REGEX = /[^a-z0-9]+/g;
@@ -91,10 +90,6 @@ export const NON_ALPHANUMERIC_SLUG_REGEX = /[^a-z0-9]+/g;
 export const INLINE_NOVEL_ID_REGEX =
   /(?:data-novel-id|novelId|truyen-id|novel_id)\s*[:=]\s*['"]?(\d+)['"]?/i;
 
-export const CHAPTER_NUMBER_REGEX =
-  /(?:chapter|ch\.?|episode|ep\.?|part)\s*(\d+(?:\.\d+)?)/i;
-export const LEADING_NUMBER_REGEX =
-  /^(?:vol(?:ume)?\.?\s*\d+\s*[-:–—]?\s*)?(\d+(?:\.\d+)?)\b/i;
 export const VOLUME_NUMBER_REGEX =
   /\b(?:vol(?:ume)?|book)\.?\s*(\d+)\b/i;
 
@@ -131,6 +126,10 @@ export const VALID_HTML_TAGS: ReadonlySet<string> = new Set([
   "hr",
   "a",
   "img",
+  "figure",
+  "figcaption",
+  "picture",
+  "source",
   "script",
   "style",
   "iframe",
@@ -145,6 +144,8 @@ export const VALID_HTML_TAGS: ReadonlySet<string> = new Set([
   "td",
   "th",
 ]);
+
+export const UNSAFE_DOM_SELECTOR = "script, style, iframe, noscript";
 
 export const SURGICAL_AD_DOM_SELECTOR =
   'script, style, iframe, noscript, ins, .adsbygoogle, .ads, .ads-holder, .ads-box, [id^="div-gpt-ad"], [class*="ad-container"]';

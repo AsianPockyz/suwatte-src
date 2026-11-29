@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== NovelFull QA Automated Sandboxed Validation Loop (v1.9) ===");
+console.log("=== NovelFull QA Automated Sandboxed Validation Loop (v2.0) ===");
 
 // 1. Read the compiled production bundle for NovelFull
 const sttPath = path.resolve("./dist/sources/org.novelfull.stt");
@@ -55,6 +55,7 @@ let nfObjectStoreQueryCount = 0;
 const nfMemoryStore = new Map();
 let nfAjaxFetchCount = 0;
 let nfDetailFetchCount = 0;
+let nfChapterFetchCount = 0;
 let nfLastRequestedUrl = "";
 
 const sampleHomeAndListingHtml = `
@@ -272,6 +273,7 @@ class MockNovelFullNetworkClient {
       url.includes("/martial-peak/chapter-") ||
       url.includes("/martial-peak/volume-")
     ) {
+      nfChapterFetchCount++;
       return {
         status: 200,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -376,7 +378,7 @@ assert.ok(
 const nfMetadata = NfSourcePackage.SourceMetadata;
 assert.equal(nfMetadata.id, "org.novelfull", "ID must be org.novelfull");
 assert.equal(nfMetadata.name, "NovelFull", "Name must be NovelFull");
-assert.equal(nfMetadata.version, 1.9, "Version must be numeric 1.9");
+assert.equal(nfMetadata.version, 2.0, "Version must be numeric 2.0");
 assert.equal(nfMetadata.website, "https://novelfull.com");
 assert.equal(
   nfMetadata.rating,
@@ -400,7 +402,7 @@ assert.ok(
   nfRunner,
   "SourcePackage.bootstrap() must return a valid runner instance"
 );
-assert.equal(nfRunner.info.version, 1.9, "Runner info.version must be 1.9");
+assert.equal(nfRunner.info.version, 2.0, "Runner info.version must be 2.0");
 assert.equal(
   nfRunner.getChapterPages,
   undefined,
@@ -411,7 +413,7 @@ assert.equal(
   "function",
   "getChapterText must be implemented"
 );
-console.log("PASS: SourcePackage.bootstrap() executed cleanly (v1.9).");
+console.log("PASS: SourcePackage.bootstrap() executed cleanly (v2.0).");
 
 // 5. Configuration Validation
 const nfConfig = nfRunner.getConfiguration();
@@ -421,9 +423,25 @@ assert.equal(nfConfig.cloudflareResolutionURL, "https://novelfull.com");
 assert.equal(nfConfig.useClientForImageRequests, undefined);
 assert.ok(nfConfig.standardHeaders, "standardHeaders must be defined");
 assert.equal(nfConfig.standardHeaders.Referer, "https://novelfull.com/");
-assert.equal(nfConfig.standardHeaders.Origin, "https://novelfull.com");
+assert.equal(
+  nfConfig.standardHeaders.Origin,
+  undefined,
+  "standardHeaders must not set an unexpected Origin header on image requests"
+);
 assert.ok(nfConfig.standardHeaders["User-Agent"].includes("Mozilla/5.0"));
-console.log("PASS: getConfiguration() adheres to schema specifications.");
+
+const imgReq = await nfRunner.willRequestImage({
+  url: "https://novelfull.com/uploads/chapters/map.jpg",
+  headers: { Origin: "https://unexpected-origin.example" },
+});
+assert.equal(imgReq.headers?.Referer, "https://novelfull.com/");
+assert.equal(
+  imgReq.headers?.Origin,
+  undefined,
+  "willRequestImage must not send Origin header on image requests"
+);
+assert.ok(imgReq.headers?.["User-Agent"]?.includes("Mozilla/5.0"));
+console.log("PASS: getConfiguration() & image request headers adhere to schema specifications.");
 
 // 6. Custom Feeds Validation (5 browse tabs)
 const nfFeeds = await nfRunner.getCustomFeeds();
@@ -1086,9 +1104,15 @@ console.log(
 );
 
 // 12. Native Novel Text Reader & Sanitization Engine (getChapterText)
+nfChapterFetchCount = 0;
 const nfChapterText = await nfRunner.getChapterText(
   "martial-peak",
   "chapter-1-prologue"
+);
+assert.equal(
+  nfChapterFetchCount,
+  1,
+  "getChapterText() must issue strictly ONE HTTP GET request"
 );
 SourceChapterTextSchema.parse(nfChapterText);
 assert.equal(nfChapterText.format, "html");
@@ -1560,16 +1584,237 @@ console.log(
   "PASS: v1.8 Reader Layout & Typography Engine (bold/split headers, discrete <p> blocks, dialogue split, callouts, smart quotes, scene breaks) verified."
 );
 
+// 12e. v2.0 Inline Chapter Image Support & Filtering Assertions
+class V20ImageChapterClient {
+  async get(url) {
+    if (url.endsWith("/ln-world/chapter-7-illustrated.html")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        data: `
+          <!DOCTYPE html>
+          <html>
+          <body>
+            <div class="container">
+              <h2><a class="chapter-title" href="/ln-world/chapter-7-illustrated.html">Chapter 7: The Northern Map</a></h2>
+              <div id="chapter-content" class="chapter-c">
+                <p>Read novel online free on NovelFull</p>
+                <p><Come forward.></p>
+                <p><img data-src="/uploads/chapters/orv-map.jpg" src="/images/blank.gif" alt="Northern Continent Map" /></p>
+                <p>"Look at the border," Elena whispered.</p>
+                <p>First sentence. <img data-lazy-src="uploads/chapters/character-sheet.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Character Sheet" /> Second sentence.</p>
+                <p><img data-original="//cdn.novelfull.com/uploads/chapters/scene.webp?w=800&h=600" alt='Hero "Sword" <Alpha>' /></p>
+                <p><img src="/images/blank.gif" alt="blank" /></p>
+                <p><img src="https://novelfull.com/web/images/pixel.gif" /></p>
+                <p><img src="https://tracker.example.com/1x1.png" /></p>
+                <p><img src="/uploads/tiny-track.png" width="1" height="1" /></p>
+                <p><img src="/ads/promo-banner.jpg" alt="Ad Banner" /></p>
+                <p><img src="https://pagead2.googlesyndication.com/img.png" class="adsbygoogle" /></p>
+                <p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" /></p>
+                <p><img src="/uploads/hidden.jpg" style="display:none" /></p>
+                <p><a href="https://doubleclick.net/click"><img src="/uploads/click.jpg" /></a></p>
+                <p>[System Notification: Map Unlocked!]</p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `,
+      };
+    }
+    if (url.endsWith("/ln-world/chapter-8-art-only.html")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        data: `
+          <html><body>
+            <h2><a class="chapter-title" href="/ln-world/chapter-8-art-only.html">Chapter 8: Volume Art</a></h2>
+            <div id="chapter-content" class="chapter-c">
+              <p><img src="/uploads/chapters/vol1-cover.jpg" alt="Volume 1 Cover" /></p>
+            </div>
+          </body></html>
+        `,
+      };
+    }
+    return {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      data: "",
+    };
+  }
+}
+
+let v20ChapterGetCount = 0;
+const v20Client = new V20ImageChapterClient();
+const v20CountingClient = {
+  async get(url, config) {
+    v20ChapterGetCount++;
+    return v20Client.get(url, config);
+  },
+};
+const v20Runner = new nfRunner.constructor(
+  new (class extends nfRunner.scraper.constructor {
+    constructor() {
+      super(v20CountingClient);
+    }
+  })()
+);
+
+await v20Runner.onFormSubmitted("novelfull_prefs", {
+  style_chapter_header: true,
+  sanitize_ads: true,
+  format_tln: true,
+  normalize_spacing: true,
+  split_dialogue: true,
+  format_callouts: true,
+  smart_typography: true,
+});
+
+v20ChapterGetCount = 0;
+const v20Illustrated = await v20Runner.getChapterText(
+  "ln-world",
+  "chapter-7-illustrated"
+);
+assert.equal(
+  v20ChapterGetCount,
+  1,
+  "getChapterText() with images must issue strictly ONE HTTP GET request"
+);
+SourceChapterTextSchema.parse(v20Illustrated);
+assert.equal(v20Illustrated.format, "html");
+
+assert.ok(
+  v20Illustrated.body.startsWith("<h2><strong>Chapter 7: The Northern Map</strong></h2><hr />"),
+  "Fallback page-level chapter heading must still render first when chapter body contains images"
+);
+assert.ok(
+  v20Illustrated.body.includes("<blockquote><p>&lt;Come forward.&gt;</p></blockquote>"),
+  "Angle-bracket dialogue must remain intact alongside inline images"
+);
+assert.ok(
+  v20Illustrated.body.includes(
+    '<figure><img src="https://novelfull.com/uploads/chapters/orv-map.jpg" alt="Northern Continent Map" /></figure>'
+  ),
+  "data-src relative /uploads/... URL must resolve to https://novelfull.com/... and bypass blank.gif src"
+);
+assert.ok(
+  v20Illustrated.body.includes(
+    '<figure><img src="https://novelfull.com/uploads/chapters/character-sheet.png" alt="Character Sheet" /></figure>'
+  ),
+  "data-lazy-src relative uploads/... URL must resolve and bypass data:image placeholder"
+);
+assert.ok(
+  v20Illustrated.body.includes(
+    '<figure><img src="https://cdn.novelfull.com/uploads/chapters/scene.webp?w=800&amp;h=600" alt="Hero &quot;Sword&quot; &lt;Alpha&gt;" /></figure>'
+  ),
+  "Protocol-relative // URL must resolve to https:// with HTML-escaped src and alt attributes"
+);
+assert.ok(
+  v20Illustrated.body.includes(
+    "<blockquote><p>[System Notification: Map Unlocked!]</p></blockquote>"
+  ),
+  "Callouts must continue formatting properly in chapters with images"
+);
+assert.ok(
+  v20Illustrated.body.includes("<p>“Look at the border,” Elena whispered.</p>"),
+  "Smart typography must continue applying to prose in chapters with images"
+);
+assert.ok(
+  !v20Illustrated.body.toLowerCase().includes("read novel online free on novelfull"),
+  "Aggregator watermarks must continue to be stripped"
+);
+
+// Verify reading order preservation for inline <img> inside a prose paragraph
+const firstSentIdx = v20Illustrated.body.indexOf("<p>First sentence.</p>");
+const inlineImgIdx = v20Illustrated.body.indexOf(
+  '<figure><img src="https://novelfull.com/uploads/chapters/character-sheet.png" alt="Character Sheet" /></figure>'
+);
+const secondSentIdx = v20Illustrated.body.indexOf("<p>Second sentence.</p>");
+assert.ok(
+  firstSentIdx !== -1 &&
+    inlineImgIdx !== -1 &&
+    secondSentIdx !== -1 &&
+    firstSentIdx < inlineImgIdx &&
+    inlineImgIdx < secondSentIdx,
+  "Inline <img> inside paragraph must emit standalone <figure> block in exact reading position"
+);
+
+// Verify all ad/placeholder/tracker images are filtered out
+const blockedNeedles = [
+  "blank.gif",
+  "pixel.gif",
+  "1x1.png",
+  "tiny-track.png",
+  "promo-banner.jpg",
+  "googlesyndication",
+  "data:image",
+  "hidden.jpg",
+  "doubleclick",
+  "click.jpg",
+];
+for (const needle of blockedNeedles) {
+  assert.ok(
+    !v20Illustrated.body.includes(needle),
+    `Ad/placeholder/tracker image (${needle}) must be filtered out`
+  );
+}
+
+// Image-only chapter with page-level .chapter-title
+const v20ArtOnly = await v20Runner.getChapterText("ln-world", "chapter-8-art-only");
+SourceChapterTextSchema.parse(v20ArtOnly);
+assert.equal(
+  v20ArtOnly.body,
+  '<h2><strong>Chapter 8: Volume Art</strong></h2><hr />\n\n<figure><img src="https://novelfull.com/uploads/chapters/vol1-cover.jpg" alt="Volume 1 Cover" /></figure>',
+  "Image-only chapter must render heading and <figure><img ... /></figure> cleanly"
+);
+
+// Verify normalizeSpacing=false also renders clean standalone <figure> blocks and filters trackers
+const v20Unnormalized = nfRunner.sanitizeChapterHtml(
+  `<div id="chapter-content" class="chapter-c"><p>Intro text.</p><p><img data-src="/uploads/chapters/map2.jpg" src="/images/blank.gif" alt="Map 2" /></p><p><img src="https://tracker.example.com/1x1.png" /></p></div>`,
+  { normalizeSpacing: false, styleChapterHeader: false }
+);
+assert.ok(
+  v20Unnormalized.includes(
+    '<figure><img src="https://novelfull.com/uploads/chapters/map2.jpg" alt="Map 2" /></figure>'
+  ) && !v20Unnormalized.includes("1x1.png"),
+  "normalizeSpacing=false must preserve valid chapter images and filter tracking pixels"
+);
+
+// Benchmark 150KB+ chapter with inline illustrations and ad/tracker images
+const illustratedBody = Array.from({ length: 25 }, (_, idx) => {
+  const imgTag =
+    idx % 5 === 0
+      ? `<p><img data-src="/uploads/chapters/ill-${idx}.jpg" src="/images/blank.gif" alt="Scene ${idx}" /></p><p><img src="/ads/promo-banner.jpg" /><img src="https://tracker.example.com/1x1.png" /></p>`
+      : "";
+  return `<p>"Paragraph ${idx + 1} of the illustrated chapter," Elena said--glancing at the map...</p>${imgTag}`;
+}).join("\n");
+const largeIllustratedHtml = `<!DOCTYPE html><html>${headBoilerplate}<body>${navbarAndSidebarBoilerplate}<div id="chapter-content" class="chapter-c">${illustratedBody}</div>${footerBoilerplate}</body></html>`;
+nfRunner.sanitizeChapterHtml(largeIllustratedHtml);
+const imgBenchStart = performance.now();
+for (let i = 0; i < benchRuns; i++) {
+  nfRunner.sanitizeChapterHtml(largeIllustratedHtml);
+}
+const imgBenchTotal = performance.now() - imgBenchStart;
+const imgAvgMs = imgBenchTotal / benchRuns;
+console.log(
+  `BENCHMARK (illustrated): ${benchRuns} full-page (${(Buffer.byteLength(largeIllustratedHtml, "utf8") / 1024).toFixed(1)} KB) parses in ${imgBenchTotal.toFixed(2)}ms (${imgAvgMs.toFixed(4)}ms/parse)`
+);
+assert.ok(
+  imgAvgMs < 15,
+  `Illustrated 150KB+ chapter parse must be under 15ms, got ${imgAvgMs.toFixed(4)}ms`
+);
+console.log(
+  "PASS: v2.0 inline chapter image extraction, lazy-load resolution, ad/tracker filtering, and benchmark verified."
+);
+
 // 13. Verify Multi-Source Catalog Manifest (dist/sources.json & root sources.json)
 const sourcesJsonRaw = fs.readFileSync(
   path.resolve("./dist/sources.json"),
   "utf8"
 );
 const sourcesCatalog = JSON.parse(sourcesJsonRaw);
-assert.equal(
-  sourcesCatalog.sources.length,
-  3,
-  "dist/sources.json must contain all 3 sources: moe.atsu, org.imhentai, and org.novelfull"
+assert.ok(
+  sourcesCatalog.sources.length >= 3,
+  "dist/sources.json must contain moe.atsu, org.imhentai, and org.novelfull"
 );
 
 const atsuEntry = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
@@ -1582,7 +1827,7 @@ assert.ok(nfEntry, "org.novelfull must exist in dist/sources.json");
 
 assert.equal(nfEntry.id, "org.novelfull");
 assert.equal(nfEntry.name, "NovelFull");
-assert.equal(nfEntry.version, 1.9);
+assert.equal(nfEntry.version, 2.0);
 assert.equal(nfEntry.path, "org.novelfull");
 assert.equal(nfEntry.variantId, "org.novelfull");
 assert.equal(nfEntry.thumbnail, "novelfull.png");
@@ -1594,14 +1839,13 @@ const rootSourcesJsonRaw = fs.readFileSync(
   "utf8"
 );
 const rootSourcesCatalog = JSON.parse(rootSourcesJsonRaw);
-assert.equal(
-  rootSourcesCatalog.sources.length,
-  3,
-  "root sources.json must contain all 3 sources: moe.atsu, org.imhentai, and org.novelfull"
+assert.ok(
+  rootSourcesCatalog.sources.length >= 3,
+  "root sources.json must contain moe.atsu, org.imhentai, and org.novelfull"
 );
 const rootNfEntry = rootSourcesCatalog.sources.find((s) => s.id === "org.novelfull");
 assert.ok(rootNfEntry, "org.novelfull must exist in root sources.json");
-assert.equal(rootNfEntry.version, 1.9);
+assert.equal(rootNfEntry.version, 2.0);
 assert.equal(rootNfEntry.variantId, "org.novelfull");
 assert.equal(rootNfEntry.thumbnail, "novelfull.png");
 

@@ -16,8 +16,15 @@ if (fs.existsSync(distSourcesDir)) {
   for (const file of fs.readdirSync(distSourcesDir)) {
     if (!file.endsWith(".stt")) continue;
     const srcPath = path.join(distSourcesDir, file);
-    fs.copyFileSync(srcPath, path.join(distDir, file));
-    fs.copyFileSync(srcPath, path.join(rootSourcesDir, file));
+    const distFlatPath = path.join(distDir, file);
+    const rootSttPath = path.join(rootSourcesDir, file);
+    const srcBuf = fs.readFileSync(srcPath);
+    if (!fs.existsSync(distFlatPath) || Buffer.compare(srcBuf, fs.readFileSync(distFlatPath)) !== 0) {
+      fs.writeFileSync(distFlatPath, srcBuf);
+    }
+    if (!fs.existsSync(rootSttPath) || Buffer.compare(srcBuf, fs.readFileSync(rootSttPath)) !== 0) {
+      fs.writeFileSync(rootSttPath, srcBuf);
+    }
   }
 }
 
@@ -82,7 +89,7 @@ if (fs.existsSync(sourcesJsonPath)) {
       } else if (sourceKey === "org.novelfull") {
         cleanSource.id = "org.novelfull";
         cleanSource.name = "NovelFull";
-        cleanSource.version = 1.9;
+        cleanSource.version = 2.0;
         cleanSource.website = "https://novelfull.com";
         cleanSource.rating = 0;
         cleanSource.thumbnail = "novelfull.png";

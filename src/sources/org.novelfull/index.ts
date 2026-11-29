@@ -30,7 +30,6 @@ import {
 import {
   BASE_URL,
   BROWSE_FEED_KEYS,
-  ContentRating,
   HOME_SECTION_KEYS,
   SOURCE_CONTENT_RATING,
   SOURCE_ID,
@@ -68,6 +67,7 @@ import {
   parseChapterNumber,
   parseNovelCards,
   parseNovelDetail,
+  resolveChapterImageUrl,
   sanitizeChapterHtml,
   stripAggregatorWatermarks,
 } from "./scraper.js";
@@ -404,9 +404,7 @@ export default class Target
   }
 
   async getContent(contentId: string): Promise<Content> {
-    const content = await this.scraper.fetchContent(contentId);
-    content.title = cleanTitle(content.title);
-    return content;
+    return this.scraper.fetchContent(contentId);
   }
 
   // =========================================================================
@@ -415,10 +413,6 @@ export default class Target
 
   async getChapters(contentId: string): Promise<Chapter[]> {
     const chapters = await this.scraper.fetchChapters(contentId);
-
-    for (let idx = 0, len = chapters.length; idx < len; idx++) {
-      chapters[idx]!.index = idx;
-    }
 
     if (chapters.length > 0) {
       console.log(
@@ -457,7 +451,7 @@ export default class Target
   }
 }
 
-Target.info.version = 1.9;
+Target.info.version = 2.0;
 
 export {
   applySmartTypographyToHtml,
@@ -480,6 +474,7 @@ export {
   parseChapterNumber,
   parseNovelCards,
   parseNovelDetail,
+  resolveChapterImageUrl,
   sanitizeChapterHtml,
   stripAggregatorWatermarks,
   Target,

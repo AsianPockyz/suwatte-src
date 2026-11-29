@@ -31,6 +31,7 @@ import {
   isPlaceholderImageUrl,
   isReservedNovelFullPath,
   normalizeImageUrl,
+  resolveAbsoluteMediaUrl,
 } from "./api.js";
 import {
   AJAX_HEADERS,
@@ -42,16 +43,18 @@ import {
   DEFAULT_HEADERS,
   DEFAULT_SYNOPSIS_FALLBACK,
   FALLBACK_COVER_URL,
-  IMAGE_HEADERS,
   INLINE_NOVEL_ID_REGEX,
-  ORIGIN_URL,
   RATE_LIMIT_PER_SECOND,
   REFERER_URL,
+  STANDARD_HEADERS,
   SURGICAL_AD_DOM_SELECTOR,
   TLN_BRACKET_REGEX,
+  UNSAFE_DOM_SELECTOR,
+  URL_ORIGIN_REGEX,
   VALID_HTML_TAGS,
   VOLUME_NUMBER_REGEX,
   WATERMARK_PATTERNS,
+  WHITESPACE_REGEX,
 } from "./constants.js";
 import {
   compileBlacklistContext,
@@ -89,7 +92,7 @@ const INLINE_ON_HANDLER_REGEX =
 const EMPTY_P_REGEX = /<p>(?:\s|&nbsp;|\u00a0|<br\s*\/?>)*<\/p>/gi;
 const HTML_COMMENTS_REGEX = /<!--[\s\S]*?-->/g;
 const BLOCK_BOUNDARY_REGEX =
-  /<\/?(?:p|div|center|blockquote|section|article|h[1-6]|hr)\b[^>]*>|<br\s*\/?>|\r?\n/gi;
+  /<\/?(?:p|div|center|blockquote|section|article|figure|figcaption|h[1-6]|hr)\b[^>]*>|<br\s*\/?>|\r?\n/gi;
 const HORIZONTAL_SPACE_COLLAPSE_REGEX = /[ \t]{2,}/g;
 const STANDALONE_NAV_LEAK_REGEX =
   /^(?:prev(?:ious)?\s+chapter|next\s+chapter|table\s+of\s+contents)$/i;
@@ -259,6 +262,42 @@ const ENTITIES_HELLIP_REGEX = /&hellip;|&#8230;|&#x2026;|\u2026/gi;
 const ENTITIES_MDASH_REGEX = /&mdash;|&#8212;|&#x2014;|\u2014/gi;
 const ENTITIES_NDASH_REGEX = /&ndash;|&#8211;|&#x2013;|\u2013/gi;
 
+// Pre-compiled chapter image, detail info, and formatting regexes
+const IMG_TAG_PRESENT_REGEX = /<img\b/i;
+const CHAPTER_IMAGE_TOKEN_PREFIX = "\uE000NFIMG:";
+const CHAPTER_IMAGE_TOKEN_SUFFIX = "\uE001";
+const CHAPTER_IMAGE_TOKEN_GLOBAL_REGEX = /\uE000NFIMG:(\d+)\uE001/g;
+const CHAPTER_IMAGE_WRAPPER_TOKEN_REGEX =
+  /<(?:p|figure|div|center)\b[^>]*>\s*\uE000NFIMG:(\d+)\uE001\s*<\/(?:p|figure|div|center)>/gi;
+const PIXEL_DIM_ATTR_REGEX = /^(\d+(?:\.\d+)?)(?:px)?$/i;
+const HIDDEN_STYLE_REGEX =
+  /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\s*;|\s*$))/i;
+const TINY_DIM_STYLE_REGEX = /\b(?:width|height)\s*:\s*[0-2](?:\.\d+)?px\b/i;
+const AD_OR_TRACKER_IMAGE_URL_REGEX =
+  /(?:blank\.gif|pixel\.gif|spacer\.gif|transparent\.gif|clear\.gif|empty\.gif|dot\.gif|loading\.gif|loader\.gif|spinner\.gif|placeholder|no-image|no_image|noimage|about:blank|data:image|(?:^|[/_.\-=?&])(?:1x1|0x0|2x2)(?:$|[/_.\-=?&])|\/(?:ads?|adserver|advert[^/]*|banners?|sponsor|promo|tracking|tracker|beacon|analytics|pixel)\/|adsbygoogle|googlesyndication|doubleclick|googleadservices|google-analytics|googletagmanager|adnxs|taboola|outbrain|mgid|propellerads|exoclick|popads|adsterra|revcontent|quantserve|scorecardresearch|facebook\.com\/tr|mc\.yandex\.ru|pixel\.wp\.com|statcounter|histats|(?:ad|banner|promo|sponsor|patreon|discord|kofi)[-_](?:banner|ad|promo|button)|paypal[-_]donate|(?:^|[/_.\-=?&])(?:728x90|300x250|160x600|320x50|468x60|970x90|970x250)(?:$|[/_.\-=?&]))/i;
+const AD_IMAGE_ATTR_REGEX =
+  /\b(?:adsbygoogle|ad[-_]?banner|ad[-_]?img|advert(?:isement)?|sponsor(?:ed)?|tracking[-_]?pixel|tracker[-_]?pixel|pixel[-_]?tracker|beacon)\b/i;
+const AD_IMAGE_ALT_REGEX =
+  /^\s*(?:advertisement|sponsored|ad\s+banner|tracking\s+pixel|promo\s+banner)\s*$/i;
+const AD_LINK_HREF_REGEX =
+  /(?:doubleclick|googlesyndication|googleadservices|\/ads\/|\/adclick|\/adserver|propellerads|adsterra|exoclick|taboola|outbrain|mgid)/i;
+
+const INFO_AUTHOR_REGEX = /^author\s*:\s*/i;
+const INFO_GENRE_REGEX = /^genre(?:s)?\s*:\s*/i;
+const INFO_STATUS_REGEX = /^status\s*:\s*/i;
+const INFO_ALT_NAMES_REGEX = /^alternative(?:\s+names?)?\s*:\s*/i;
+const INFO_SOURCE_REGEX = /^source\s*:\s*/i;
+const INFO_STATUS_POLLUTION_REGEX = /^author|^genre|^source|^alternative/i;
+const INFO_SPLIT_REGEX = /[,;]/;
+const BR_TAG_REGEX = /<br\s*\/?>/gi;
+const CLOSING_P_TAG_REGEX = /<\/p>/gi;
+const EDGE_PUNCT_REGEX = /^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g;
+const FIRST_WORD_REGEX = /^\S+/;
+const LEADING_TITLE_SEP_TRIM_REGEX = /^[\s.:;\-–—|]+/;
+const TRAILING_HEADER_SEP_REGEX = /[:\-–—|]+$/;
+const GLUED_QUOTE_OR_BRACKET_REGEX = /\s+(?=["“]|&lt;|\[)/;
+const SENTENCE_ENDING_CHAR_REGEX = /[.!?…”"'’]$/;
+
 function isCloudflareChallenge(response: NetworkResponse): boolean {
   if (response.status !== 403 && response.status !== 503) {
     return false;
@@ -296,21 +335,24 @@ export function extractImageSrcFromImg(
 ): string | undefined {
   if (!$el || $el.length === 0) return undefined;
 
-  const candidates = [
-    $el.attr("data-src"),
-    $el.attr("data-lazy-src"),
-    $el.attr("data-original"),
-    $el.attr("src"),
-  ];
+  const dataSrc = $el.attr("data-src")?.trim();
+  if (dataSrc && !isPlaceholderImageUrl(dataSrc)) {
+    return normalizeImageUrl(dataSrc);
+  }
 
-  for (let i = 0; i < candidates.length; i++) {
-    const raw = candidates[i];
-    if (raw && typeof raw === "string") {
-      const trimmed = raw.trim();
-      if (trimmed && !isPlaceholderImageUrl(trimmed)) {
-        return normalizeImageUrl(trimmed);
-      }
-    }
+  const dataLazySrc = $el.attr("data-lazy-src")?.trim();
+  if (dataLazySrc && !isPlaceholderImageUrl(dataLazySrc)) {
+    return normalizeImageUrl(dataLazySrc);
+  }
+
+  const dataOriginal = $el.attr("data-original")?.trim();
+  if (dataOriginal && !isPlaceholderImageUrl(dataOriginal)) {
+    return normalizeImageUrl(dataOriginal);
+  }
+
+  const src = $el.attr("src")?.trim();
+  if (src && !isPlaceholderImageUrl(src)) {
+    return normalizeImageUrl(src);
   }
 
   const style = $el.attr("style");
@@ -416,7 +458,7 @@ export function extractNovelCardFromElement(
         continue;
       }
       const cleanPath = href
-        .replace(/^https?:\/\/[^/]+/i, "")
+        .replace(URL_ORIGIN_REGEX, "")
         .replace(/^\/+|\/+$/g, "");
       // Skip direct chapter links when looking for the series link if a series link exists
       if (cleanPath.includes("/")) {
@@ -642,7 +684,7 @@ export function filterAndMapNovelCards(
   const additionalExcludes = exploreParams?.genres?.exclude;
   const ctx = compileBlacklistContext(prefs, additionalExcludes);
 
-  const requiredGenresLower: string[] = [];
+  const requiredGenreSet = new Set<string>();
   if (
     exploreParams?.genres?.include &&
     exploreParams.genres.include.length > 0
@@ -650,14 +692,14 @@ export function filterAndMapNovelCards(
     for (let i = 0; i < exploreParams.genres.include.length; i++) {
       const g = exploreParams.genres.include[i]?.trim().toLowerCase();
       if (g && g !== "all") {
-        requiredGenresLower.push(g);
+        requiredGenreSet.add(g);
       }
     }
   } else if (
     exploreParams?.genre &&
     exploreParams.genre.trim().toLowerCase() !== "all"
   ) {
-    requiredGenresLower.push(exploreParams.genre.trim().toLowerCase());
+    requiredGenreSet.add(exploreParams.genre.trim().toLowerCase());
   }
 
   const statusFilter = exploreParams?.status?.trim().toLowerCase();
@@ -680,13 +722,12 @@ export function filterAndMapNovelCards(
       continue;
     }
 
-    // Optional genre inclusion check when card carries explicit genre tags
-    if (requiredGenresLower.length > 0 && card.genres.length > 0) {
-      const cardGenresLower = card.genres.map((g: string) => g.toLowerCase());
+    // Optional genre inclusion check when card carries explicit genre tags (O(1) Set lookup)
+    if (requiredGenreSet.size > 0 && card.genres.length > 0) {
       let matchesGenre = false;
-      for (let gIdx = 0; gIdx < requiredGenresLower.length; gIdx++) {
-        const reqG = requiredGenresLower[gIdx]!;
-        if (cardGenresLower.includes(reqG)) {
+      for (let gIdx = 0, gLen = card.genres.length; gIdx < gLen; gIdx++) {
+        const gLower = card.genres[gIdx]?.toLowerCase();
+        if (gLower && requiredGenreSet.has(gLower)) {
           matchesGenre = true;
           break;
         }
@@ -1072,6 +1113,16 @@ export function parseNovelDetail(
       ? extractCoverFromElement($coverContainer, $)
       : normalizeImageUrl($("meta[property='og:image']").attr("content"));
 
+  // 3-6. Single-pass info rows cache for fallback author, genre, status, alt titles & source
+  const $infoRows = $(".info div, .info li, .info p");
+  const infoTexts: string[] = [];
+  if ($infoRows.length > 0) {
+    $infoRows.each((_i, el) => {
+      const text = decodeHtmlEntities($(el).text());
+      if (text) infoTexts.push(text);
+    });
+  }
+
   // 3. Authors (.info a[href*="author"])
   const authorSet = new Set<string>();
   $(".info a[href*='author'], .info-novel a[href*='author']").each((_i, el) => {
@@ -1080,19 +1131,19 @@ export function parseNovelDetail(
   });
 
   if (authorSet.size === 0) {
-    $(".info div, .info li, .info p").each((_i, el) => {
-      const text = decodeHtmlEntities($(el).text());
-      if (/^author\s*:/i.test(text)) {
-        const afterColon = text.replace(/^author\s*:\s*/i, "").trim();
+    for (let i = 0; i < infoTexts.length; i++) {
+      const text = infoTexts[i]!;
+      if (INFO_AUTHOR_REGEX.test(text)) {
+        const afterColon = text.replace(INFO_AUTHOR_REGEX, "").trim();
         if (afterColon) {
-          const parts = afterColon.split(/[,;]/);
-          for (let i = 0; i < parts.length; i++) {
-            const p = parts[i]?.trim();
+          const parts = afterColon.split(INFO_SPLIT_REGEX);
+          for (let j = 0; j < parts.length; j++) {
+            const p = parts[j]?.trim();
             if (p) authorSet.add(p);
           }
         }
       }
-    });
+    }
   }
   const authors = Array.from(authorSet);
 
@@ -1106,17 +1157,17 @@ export function parseNovelDetail(
   });
 
   if (genreSet.size === 0) {
-    $(".info div, .info li, .info p").each((_i, el) => {
-      const text = decodeHtmlEntities($(el).text());
-      if (/^genre(?:s)?\s*:/i.test(text)) {
-        const afterColon = text.replace(/^genre(?:s)?\s*:\s*/i, "").trim();
-        const parts = afterColon.split(/[,;]/);
-        for (let i = 0; i < parts.length; i++) {
-          const p = parts[i]?.trim();
+    for (let i = 0; i < infoTexts.length; i++) {
+      const text = infoTexts[i]!;
+      if (INFO_GENRE_REGEX.test(text)) {
+        const afterColon = text.replace(INFO_GENRE_REGEX, "").trim();
+        const parts = afterColon.split(INFO_SPLIT_REGEX);
+        for (let j = 0; j < parts.length; j++) {
+          const p = parts[j]?.trim();
           if (p) genreSet.add(p);
         }
       }
-    });
+    }
   }
   const genres = Array.from(genreSet);
 
@@ -1129,13 +1180,13 @@ export function parseNovelDetail(
       .trim() ||
     "";
 
-  if (!statusText || /^author|^genre|^source|^alternative/i.test(statusText)) {
-    $(".info div, .info li, .info p").each((_i, el) => {
-      const text = decodeHtmlEntities($(el).text());
-      if (/^status\s*:/i.test(text)) {
-        statusText = text.replace(/^status\s*:\s*/i, "").trim();
+  if (!statusText || INFO_STATUS_POLLUTION_REGEX.test(statusText)) {
+    for (let i = 0; i < infoTexts.length; i++) {
+      const text = infoTexts[i]!;
+      if (INFO_STATUS_REGEX.test(text)) {
+        statusText = text.replace(INFO_STATUS_REGEX, "").trim();
       }
-    });
+    }
   }
 
   const statusLower = statusText.toLowerCase();
@@ -1157,26 +1208,25 @@ export function parseNovelDetail(
   // 6. Alternative Titles & Source
   const additionalTitles: string[] = [];
   let source: string | undefined;
-  $(".info div, .info li, .info p").each((_i, el) => {
-    const text = decodeHtmlEntities($(el).text());
-    if (/^alternative(?:\s+names?)?\s*:/i.test(text)) {
-      const rawAlts = text
-        .replace(/^alternative(?:\s+names?)?\s*:\s*/i, "")
-        .trim();
-      const parts = rawAlts.split(/[,;]/);
-      for (let i = 0; i < parts.length; i++) {
-        const alt = parts[i]?.trim();
-        if (alt && alt.toLowerCase() !== title.toLowerCase()) {
+  const titleLower = title.toLowerCase();
+  for (let i = 0; i < infoTexts.length; i++) {
+    const text = infoTexts[i]!;
+    if (INFO_ALT_NAMES_REGEX.test(text)) {
+      const rawAlts = text.replace(INFO_ALT_NAMES_REGEX, "").trim();
+      const parts = rawAlts.split(INFO_SPLIT_REGEX);
+      for (let j = 0; j < parts.length; j++) {
+        const alt = parts[j]?.trim();
+        if (alt && alt.toLowerCase() !== titleLower) {
           additionalTitles.push(alt);
         }
       }
-    } else if (/^source\s*:/i.test(text)) {
-      const rawSource = text.replace(/^source\s*:\s*/i, "").trim();
+    } else if (INFO_SOURCE_REGEX.test(text)) {
+      const rawSource = text.replace(INFO_SOURCE_REGEX, "").trim();
       if (rawSource) {
         source = rawSource;
       }
     }
-  });
+  }
 
   // 7. Synopsis (.desc-text)
   const $desc = $(".desc-text, #tab-description, [itemprop='description']").first();
@@ -1186,9 +1236,9 @@ export function parseNovelDetail(
     $descClone.find("script, style, iframe, .ads").remove();
     const rawDescHtml = $descClone.html() ?? $descClone.text() ?? "";
     const withLineBreaks = rawDescHtml
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/p>/gi, "\n\n")
-      .replace(/<[^>]+>/g, " ");
+      .replace(BR_TAG_REGEX, "\n")
+      .replace(CLOSING_P_TAG_REGEX, "\n\n")
+      .replace(STRIP_TAGS_REGEX, " ");
     summary = decodeHtmlEntities(withLineBreaks);
   }
   if (!summary) {
@@ -1900,7 +1950,7 @@ function isLowercaseWord(word: string): boolean {
 }
 
 function stripEdgePunctuationLower(word: string): string {
-  return word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, "").toLowerCase();
+  return word.replace(EDGE_PUNCT_REGEX, "").toLowerCase();
 }
 
 interface ExtractedChapterTitleResult {
@@ -1940,7 +1990,7 @@ function extractOrSplitLeadingChapterTitle(
 
   // If no explicit separator after chapter number, reject obvious prose starters like "Chapter 3 of the manual..."
   if (!sep) {
-    const firstWordMatch = /^\S+/.exec(rest);
+    const firstWordMatch = FIRST_WORD_REGEX.exec(rest);
     const firstWord = firstWordMatch?.[0] ?? "";
     const firstWordBare = stripEdgePunctuationLower(firstWord);
     if (
@@ -1982,7 +2032,7 @@ function extractOrSplitLeadingChapterTitle(
     textOnly.toLowerCase().startsWith(fallbackTitle.toLowerCase())
   ) {
     const afterFallback = textOnly.slice(fallbackTitle.length);
-    const trimmedAfter = afterFallback.replace(/^[\s.:;\-–—|]+/, "").trim();
+    const trimmedAfter = afterFallback.replace(LEADING_TITLE_SEP_TRIM_REGEX, "").trim();
     if (!trimmedAfter) {
       return {
         titleText: textOnly.slice(0, fallbackTitle.length).trim(),
@@ -2021,7 +2071,7 @@ function extractOrSplitLeadingChapterTitle(
     const titleText = textOnly
       .slice(0, restStart + titleEndInRest)
       .trim()
-      .replace(/[:\-–—|]+$/, "")
+      .replace(TRAILING_HEADER_SEP_REGEX, "")
       .trim();
     return {
       titleText: titleText || prefix,
@@ -2030,7 +2080,7 @@ function extractOrSplitLeadingChapterTitle(
   }
 
   // Priority 4: Glued quote or bracket callout starting prose after the title
-  const quoteOrBracketMatch = /\s+(?=["“]|&lt;|\[)/.exec(rest);
+  const quoteOrBracketMatch = GLUED_QUOTE_OR_BRACKET_REGEX.exec(rest);
   if (
     quoteOrBracketMatch &&
     restStart + quoteOrBracketMatch.index <= 125
@@ -2046,7 +2096,7 @@ function extractOrSplitLeadingChapterTitle(
 
   // Priority 5: Glued Title-Case title immediately before a prose sentence ("Chapter 2239: The Void Lord Noah stepped forward.")
   const hasSentenceEnding =
-    /[.!?…”"'’]$/.test(textOnly) ||
+    SENTENCE_ENDING_CHAR_REGEX.test(textOnly) ||
     textOnly.endsWith("&gt;") ||
     textOnly.length > 90;
 
@@ -2091,7 +2141,7 @@ function extractOrSplitLeadingChapterTitle(
             splitOffsetInRest === 0
               ? prefix
               : textOnly.slice(0, restStart + splitOffsetInRest).trim();
-          const cleanHeading = titleRaw.replace(/[:\-–—|]+$/, "").trim();
+          const cleanHeading = titleRaw.replace(TRAILING_HEADER_SEP_REGEX, "").trim();
           return {
             titleText: cleanHeading || prefix,
             remainderBlock: sliceHtmlFromTextOffset(
@@ -2231,11 +2281,131 @@ export function applySmartTypographyToHtml(html: string): string {
   return result;
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function parsePixelDimension(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const match = PIXEL_DIM_ATTR_REGEX.exec(trimmed);
+  if (!match?.[1]) return null;
+  const val = parseFloat(match[1]);
+  return Number.isFinite(val) ? val : null;
+}
+
+function isBlockedChapterImageUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return true;
+  if (AD_OR_TRACKER_IMAGE_URL_REGEX.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedChapterImageElement($img: cheerio.Cheerio): boolean {
+  const w = parsePixelDimension($img.attr("width"));
+  const h = parsePixelDimension($img.attr("height"));
+  if ((w !== null && w <= 2) || (h !== null && h <= 2)) {
+    return true;
+  }
+
+  const style = $img.attr("style");
+  if (
+    style &&
+    (HIDDEN_STYLE_REGEX.test(style) || TINY_DIM_STYLE_REGEX.test(style))
+  ) {
+    return true;
+  }
+
+  const className = $img.attr("class") ?? "";
+  const idAttr = $img.attr("id") ?? "";
+  if (
+    (className && AD_IMAGE_ATTR_REGEX.test(className)) ||
+    (idAttr && AD_IMAGE_ATTR_REGEX.test(idAttr))
+  ) {
+    return true;
+  }
+
+  const altAttr = $img.attr("alt") ?? "";
+  if (altAttr && AD_IMAGE_ALT_REGEX.test(altAttr)) {
+    return true;
+  }
+
+  const parentHref = $img.closest("a[href]").attr("href");
+  if (parentHref && AD_LINK_HREF_REGEX.test(parentHref)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Resolves a valid chapter illustration URL from an `<img>` element using lazy-load
+ * priority (`data-src` -> `data-lazy-src` -> `data-original` -> `src`), filtering
+ * out ad banners, tracking pixels, and placeholder images.
+ */
+export function resolveChapterImageUrl(
+  $img: cheerio.Cheerio
+): string | undefined {
+  if (!$img || $img.length === 0 || isBlockedChapterImageElement($img)) {
+    return undefined;
+  }
+
+  const attrNames = [
+    "data-src",
+    "data-lazy-src",
+    "data-original",
+    "src",
+  ] as const;
+  for (let i = 0; i < attrNames.length; i++) {
+    const raw = $img.attr(attrNames[i]!)?.trim();
+    if (!raw || isBlockedChapterImageUrl(raw)) {
+      continue;
+    }
+    const resolved = resolveAbsoluteMediaUrl(raw);
+    if (
+      resolved &&
+      resolved !== FALLBACK_COVER_URL &&
+      !isBlockedChapterImageUrl(resolved)
+    ) {
+      return resolved;
+    }
+  }
+
+  return undefined;
+}
+
+function replaceCheerioElementWithText(
+  el: cheerio.CheerioElement | undefined,
+  text: string
+): void {
+  if (!el || !el.parent || !Array.isArray(el.parent.children)) {
+    return;
+  }
+  const idx = el.parent.children.indexOf(el);
+  if (idx !== -1) {
+    el.parent.children[idx] = {
+      type: "text",
+      name: "#text",
+      attribs: {},
+      children: [],
+      parent: el.parent,
+      data: text,
+    };
+    el.parent = null;
+  }
+}
+
 /**
  * High-Performance Chapter Text Sanitization & Typography Pipeline for `getChapterText()`.
  * 1. Fast `indexOf` fragment extraction (skips 100KB+ of navbar/footer DOM).
  * 2. Escapes non-HTML `<...>` brackets before Cheerio parses so dialogue is never swallowed.
- * 3. Surgical Cheerio DOM removal for ad/script nodes only (preserves centered & span prose).
+ * 3. Surgical Cheerio DOM removal for ad/script nodes and filtering/extraction of inline chapter images.
  * 4. Re-encodes literal `<` and `>` inside text nodes as `&lt;`/`&gt;` for Suwatte's HTML reader.
  * 5. Single-pass reader formatting: duplicate header removal, paragraph normalization,
  *    multi-speaker dialogue splitting, system/telepathy/stat callouts, and smart typography.
@@ -2268,10 +2438,43 @@ export function sanitizeChapterHtml(
   const $ = cheerio.load(`<div id="nf-frag">${escapedHtml}</div>`);
   const $container = $("#nf-frag");
 
-  // Always strip executable/unsafe elements; when sanitizeAds is enabled, remove surgical ad selectors only
-  $container.find("script, style, iframe, noscript").remove();
-  if (sanitizeAds) {
-    $container.find(SURGICAL_AD_DOM_SELECTOR).remove();
+  // Single-pass DOM removal for unsafe elements and surgical ad selectors
+  $container
+    .find(sanitizeAds ? SURGICAL_AD_DOM_SELECTOR : UNSAFE_DOM_SELECTOR)
+    .remove();
+
+  // Extract valid chapter illustrations in reading order and strip ad/tracking/placeholder images
+  const chapterImageBlocks: string[] = [];
+  if (IMG_TAG_PRESENT_REGEX.test(escapedHtml)) {
+    const $imgs = $container.find("img");
+    for (let i = 0; i < $imgs.length; i++) {
+      const $img = $($imgs[i]!);
+      const resolvedUrl = resolveChapterImageUrl($img);
+      const $parent = $img.parent();
+      const isEmptyImageAnchor =
+        $parent.length === 1 &&
+        $parent.is("a") &&
+        $parent.text().trim().length === 0 &&
+        $parent.find("img").length === 1;
+      const $target = isEmptyImageAnchor ? $parent : $img;
+
+      if (!resolvedUrl) {
+        $target.remove();
+        continue;
+      }
+
+      const altText = ($img.attr("alt") ?? "")
+        .replace(WHITESPACE_REGEX, " ")
+        .trim();
+      const imgIdx = chapterImageBlocks.length;
+      chapterImageBlocks.push(
+        `<figure><img src="${escapeHtmlAttr(resolvedUrl)}" alt="${escapeHtmlAttr(altText)}" /></figure>`
+      );
+      replaceCheerioElementWithText(
+        $target[0],
+        `${CHAPTER_IMAGE_TOKEN_PREFIX}${imgIdx}${CHAPTER_IMAGE_TOKEN_SUFFIX}`
+      );
+    }
   }
 
   // Keep literal < and > inside prose encoded as &lt; / &gt; when serializing back to HTML
@@ -2298,20 +2501,18 @@ export function sanitizeChapterHtml(
     let checkedDuplicateSecond = false;
     let extractedHeaderNorm: string | null = null;
 
-    for (let i = 0, len = rawBlocks.length; i < len; i++) {
-      let block = rawBlocks[i]
-        ?.replace(HORIZONTAL_SPACE_COLLAPSE_REGEX, " ")
-        .trim();
-      if (!block) continue;
+    const processProseBlock = (rawProse: string): void => {
+      let block = rawProse.replace(HORIZONTAL_SPACE_COLLAPSE_REGEX, " ").trim();
+      if (!block) return;
 
       let textOnly = block
         .replace(STRIP_TAGS_REGEX, "")
         .replace(ENTITIES_NBSP_REGEX, " ")
         .trim();
-      if (!textOnly) continue;
+      if (!textOnly) return;
 
       if (sanitizeAds && STANDALONE_NAV_LEAK_REGEX.test(textOnly)) {
-        continue;
+        return;
       }
 
       if (!checkedLeadingHeader) {
@@ -2334,7 +2535,7 @@ export function sanitizeChapterHtml(
               splitHeader.titleText
             );
             if (!splitHeader.remainderBlock) {
-              continue;
+              return;
             }
             block = splitHeader.remainderBlock
               .replace(HORIZONTAL_SPACE_COLLAPSE_REGEX, " ")
@@ -2344,17 +2545,20 @@ export function sanitizeChapterHtml(
               .replace(ENTITIES_NBSP_REGEX, " ")
               .trim();
             if (!textOnly) {
-              continue;
+              return;
             }
             checkedDuplicateSecond = true;
           } else if (fallbackChapterTitle) {
-            outputBlocks.push(
-              formatChapterHeadingHtml(
-                fallbackChapterTitle,
-                false,
-                smartTypography
-              )
+            const headingHtml = formatChapterHeadingHtml(
+              fallbackChapterTitle,
+              false,
+              smartTypography
             );
+            if (outputBlocks.length > 0) {
+              outputBlocks.unshift(headingHtml);
+            } else {
+              outputBlocks.push(headingHtml);
+            }
             extractedHeaderNorm =
               normalizeHeaderForDupCheck(fallbackChapterTitle);
           }
@@ -2367,13 +2571,13 @@ export function sanitizeChapterHtml(
           (normalizeHeaderForDupCheck(textOnly) === extractedHeaderNorm ||
             isDuplicateChapterHeader(textOnly))
         ) {
-          continue;
+          return;
         }
       }
 
       if (smartTypography && SCENE_BREAK_REGEX.test(textOnly)) {
         outputBlocks.push("<hr />");
-        continue;
+        return;
       }
 
       const subBlocks = splitDialogue
@@ -2406,6 +2610,47 @@ export function sanitizeChapterHtml(
           outputBlocks.push(`<p>${formattedSub}</p>`);
         }
       }
+    };
+
+    const hasImages = chapterImageBlocks.length > 0;
+    for (let i = 0, len = rawBlocks.length; i < len; i++) {
+      const rawBlock = rawBlocks[i];
+      if (!rawBlock) continue;
+
+      if (hasImages && rawBlock.includes(CHAPTER_IMAGE_TOKEN_PREFIX)) {
+        CHAPTER_IMAGE_TOKEN_GLOBAL_REGEX.lastIndex = 0;
+        let lastPos = 0;
+        let tokMatch: RegExpExecArray | null;
+        while (
+          (tokMatch = CHAPTER_IMAGE_TOKEN_GLOBAL_REGEX.exec(rawBlock)) !== null
+        ) {
+          if (tokMatch.index > lastPos) {
+            processProseBlock(rawBlock.slice(lastPos, tokMatch.index));
+          }
+          const imgIdx = Number(tokMatch[1]);
+          const imgHtml = chapterImageBlocks[imgIdx];
+          if (imgHtml) {
+            outputBlocks.push(imgHtml);
+          }
+          lastPos = tokMatch.index + tokMatch[0].length;
+        }
+        if (lastPos < rawBlock.length) {
+          processProseBlock(rawBlock.slice(lastPos));
+        }
+      } else {
+        processProseBlock(rawBlock);
+      }
+    }
+
+    if (
+      styleChapterHeader &&
+      !checkedLeadingHeader &&
+      fallbackChapterTitle &&
+      outputBlocks.length > 0
+    ) {
+      outputBlocks.unshift(
+        formatChapterHeadingHtml(fallbackChapterTitle, false, smartTypography)
+      );
     }
 
     bodyHtml = outputBlocks.join("\n\n");
@@ -2413,6 +2658,19 @@ export function sanitizeChapterHtml(
     bodyHtml = bodyHtml.replace(EMPTY_P_REGEX, "").trim();
     if (smartTypography) {
       bodyHtml = applySmartTypographyToHtml(bodyHtml);
+    }
+    if (chapterImageBlocks.length > 0) {
+      bodyHtml = bodyHtml
+        .replace(
+          CHAPTER_IMAGE_WRAPPER_TOKEN_REGEX,
+          (_m, idxStr: string) => chapterImageBlocks[Number(idxStr)] ?? ""
+        )
+        .replace(CHAPTER_IMAGE_TOKEN_GLOBAL_REGEX, (_m, idxStr: string) => {
+          const imgHtml = chapterImageBlocks[Number(idxStr)];
+          return imgHtml ? `\n\n${imgHtml}\n\n` : "";
+        })
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
     }
     if (styleChapterHeader && fallbackChapterTitle && bodyHtml) {
       const leadingPlain = bodyHtml
@@ -2472,7 +2730,6 @@ export class NovelFullScraperClient {
         ...DEFAULT_HEADERS,
         ...(request.headers ?? {}),
         Referer: REFERER_URL,
-        Origin: ORIGIN_URL,
       };
       return request;
     });
@@ -2490,12 +2747,14 @@ export class NovelFullScraperClient {
   public async configureImageRequest(
     request: NetworkRequest
   ): Promise<NetworkRequest> {
-    request.headers = {
-      ...IMAGE_HEADERS,
+    const mergedHeaders: Record<string, string> = {
+      ...STANDARD_HEADERS,
       ...(request.headers ?? {}),
       Referer: REFERER_URL,
-      Origin: ORIGIN_URL,
     };
+    delete mergedHeaders.Origin;
+    delete mergedHeaders.origin;
+    request.headers = mergedHeaders;
     return request;
   }
 
@@ -2564,6 +2823,13 @@ export class NovelFullScraperClient {
       ),
     ]);
 
+    const hotFeedCards = hotHtml ? parseNovelCards(hotHtml) : [];
+    const latestFeedCards = latestHtml ? parseNovelCards(latestHtml) : [];
+    const completedFeedCards = completedHtml
+      ? parseNovelCards(completedHtml)
+      : [];
+    const popularFeedCards = popularHtml ? parseNovelCards(popularHtml) : [];
+
     let homeSpotlightCards: NovelFullCard[] = [];
     let homeHotCards: NovelFullCard[] = [];
     let homeLatestCards: NovelFullCard[] = [];
@@ -2573,7 +2839,6 @@ export class NovelFullScraperClient {
 
     if (homeHtml) {
       const $home = cheerio.load(homeHtml);
-      allHomeCards = parseNovelCards($home);
 
       const $spotlightScope = $home(
         "#intro-index, .index-intro, .featured-novel, .spotlight, .carousel"
@@ -2582,37 +2847,51 @@ export class NovelFullScraperClient {
         homeSpotlightCards = parseNovelCards($home, $spotlightScope);
       }
 
-      const $hotScope = $home("#intro-index, .hot-novel, .index-intro");
-      if ($hotScope.length > 0) {
-        homeHotCards = parseNovelCards($home, $hotScope);
+      const needsHotFallback = hotFeedCards.length === 0;
+      const needsLatestFallback = latestFeedCards.length === 0;
+      const needsCompletedFallback = completedFeedCards.length === 0;
+      const needsPopularFallback = popularFeedCards.length === 0;
+
+      if (needsHotFallback) {
+        const $hotScope = $home("#intro-index, .hot-novel, .index-intro");
+        if ($hotScope.length > 0) {
+          homeHotCards = parseNovelCards($home, $hotScope);
+        }
       }
 
-      const $latestScope = $home(
-        "#list-index, .list-index, .latest-release, .latest-novel"
-      );
-      if ($latestScope.length > 0) {
-        homeLatestCards = parseNovelCards($home, $latestScope);
+      if (needsLatestFallback) {
+        const $latestScope = $home(
+          "#list-index, .list-index, .latest-release, .latest-novel"
+        );
+        if ($latestScope.length > 0) {
+          homeLatestCards = parseNovelCards($home, $latestScope);
+        }
       }
 
-      const $completedScope = $home(
-        "#truyen-slide, .MultiCarousel, .completed-novel, .novel-completed"
-      );
-      if ($completedScope.length > 0) {
-        homeCompletedCards = parseNovelCards($home, $completedScope);
+      if (needsCompletedFallback) {
+        const $completedScope = $home(
+          "#truyen-slide, .MultiCarousel, .completed-novel, .novel-completed"
+        );
+        if ($completedScope.length > 0) {
+          homeCompletedCards = parseNovelCards($home, $completedScope);
+        }
       }
 
-      const $popularScope = $home(".most-popular, .top-novel, .popular-novel");
-      if ($popularScope.length > 0) {
-        homePopularCards = parseNovelCards($home, $popularScope);
+      if (needsPopularFallback) {
+        const $popularScope = $home(".most-popular, .top-novel, .popular-novel");
+        if ($popularScope.length > 0) {
+          homePopularCards = parseNovelCards($home, $popularScope);
+        }
+      }
+
+      if (
+        (needsHotFallback && homeHotCards.length === 0) ||
+        (needsLatestFallback && homeLatestCards.length === 0) ||
+        (needsCompletedFallback && homeCompletedCards.length === 0)
+      ) {
+        allHomeCards = parseNovelCards($home);
       }
     }
-
-    const hotFeedCards = hotHtml ? parseNovelCards(hotHtml) : [];
-    const latestFeedCards = latestHtml ? parseNovelCards(latestHtml) : [];
-    const completedFeedCards = completedHtml
-      ? parseNovelCards(completedHtml)
-      : [];
-    const popularFeedCards = popularHtml ? parseNovelCards(popularHtml) : [];
 
     const effectiveHotCards =
       hotFeedCards.length > 0
@@ -2781,9 +3060,7 @@ export class NovelFullScraperClient {
       getUserPreferences(),
       this.fetchNovelDetail(contentId),
     ]);
-    const content = mapDetailToContent(detail, prefs);
-    content.title = cleanTitle(content.title);
-    return content;
+    return mapDetailToContent(detail, prefs);
   }
 
   /**

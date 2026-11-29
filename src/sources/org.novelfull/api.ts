@@ -12,10 +12,12 @@ import {
   NOVEL_PATH_REGEX,
   NOVEL_URL_REGEX,
   NOVELFULL_GENRES,
+  NOVELFULL_NET_ORIGIN_REGEX,
   PROTOCOL_RELATIVE_REGEX,
   RESERVED_PATHS_SET,
   SUGGESTIVE_GENRES_SET,
   TRIM_SLASHES_REGEX,
+  URL_ORIGIN_REGEX,
 } from "./constants.js";
 import type { NovelFullExploreParams } from "./types.js";
 
@@ -48,6 +50,49 @@ export function isPlaceholderImageUrl(url: string | undefined | null): boolean {
   );
 }
 
+const UNSAFE_MEDIA_SCHEME_REGEX =
+  /^(?:javascript|vbscript|data|blob|file|mailto|about):/i;
+const SPACE_CHAR_REGEX = / /g;
+
+/**
+ * Resolves any HTTP(S), protocol-relative (`//`), root-relative (`/uploads/...`),
+ * or path-relative (`uploads/...`, `./uploads/...`) media URL to a canonical HTTPS URL.
+ * Returns `null` for empty strings or unsafe/non-HTTP(S) schemes.
+ */
+export function resolveAbsoluteMediaUrl(
+  rawUrl: string | undefined | null
+): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || UNSAFE_MEDIA_SCHEME_REGEX.test(trimmed)) {
+    return null;
+  }
+
+  let resolved: string;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    resolved = trimmed
+      .replace(HTTP_PREFIX_REGEX, "https://")
+      .replace(NOVELFULL_NET_ORIGIN_REGEX, BASE_URL);
+  } else if (PROTOCOL_RELATIVE_REGEX.test(trimmed)) {
+    resolved = `https:${trimmed}`.replace(NOVELFULL_NET_ORIGIN_REGEX, BASE_URL);
+  } else if (trimmed.startsWith("/")) {
+    resolved = `${BASE_URL}${trimmed}`;
+  } else {
+    const withoutDotSlash = trimmed.startsWith("./")
+      ? trimmed.slice(2)
+      : trimmed;
+    if (!withoutDotSlash || /^[a-z][a-z0-9+.-]*:/i.test(withoutDotSlash)) {
+      return null;
+    }
+    resolved = `${BASE_URL}/${withoutDotSlash}`;
+  }
+
+  if (resolved.includes(" ")) {
+    resolved = resolved.replace(SPACE_CHAR_REGEX, "%20");
+  }
+  return resolved.startsWith("https://") ? resolved : null;
+}
+
 /**
  * Normalizes any relative (starts with `/` or `uploads/`), protocol-relative (`//`),
  * or HTTP image URL into a full HTTPS URL on `https://novelfull.com`.
@@ -58,22 +103,7 @@ export function normalizeImageUrl(rawUrl: string | undefined | null): string {
   if (!trimmed || isPlaceholderImageUrl(trimmed)) {
     return FALLBACK_COVER_URL;
   }
-
-  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-    return trimmed
-      .replace(HTTP_PREFIX_REGEX, "https://")
-      .replace(/^https:\/\/(?:www\.)?novelfull\.net\b/i, BASE_URL);
-  }
-  if (PROTOCOL_RELATIVE_REGEX.test(trimmed)) {
-    return `https:${trimmed}`.replace(
-      /^https:\/\/(?:www\.)?novelfull\.net\b/i,
-      BASE_URL
-    );
-  }
-  if (trimmed.startsWith("/")) {
-    return `${BASE_URL}${trimmed}`;
-  }
-  return `${BASE_URL}/${trimmed}`;
+  return resolveAbsoluteMediaUrl(trimmed) ?? FALLBACK_COVER_URL;
 }
 
 /**
@@ -136,7 +166,7 @@ export function extractNovelId(input: string): string {
     withoutQuery.startsWith("http://") ||
     withoutQuery.startsWith("https://")
   ) {
-    const pathOnly = withoutQuery.replace(/^https?:\/\/[^/]+/i, "");
+    const pathOnly = withoutQuery.replace(URL_ORIGIN_REGEX, "");
     return extractNovelId(pathOnly);
   }
 
@@ -180,7 +210,7 @@ export function extractChapterId(
 
   const withoutQuery = (trimmed.split(/[?#]/)[0] ?? "")
     .trim()
-    .replace(/^https?:\/\/[^/]+/i, "")
+    .replace(URL_ORIGIN_REGEX, "")
     .replace(TRIM_SLASHES_REGEX, "")
     .replace(HTML_EXT_REGEX, "");
 
@@ -237,7 +267,7 @@ export function buildChapterUrl(contentId: string, chapterId: string): string {
   if (rawChapter.startsWith("https://") || rawChapter.startsWith("http://")) {
     const normalized = rawChapter
       .replace(HTTP_PREFIX_REGEX, "https://")
-      .replace(/^https:\/\/(?:www\.)?novelfull\.net\b/i, BASE_URL);
+      .replace(NOVELFULL_NET_ORIGIN_REGEX, BASE_URL);
     const basePart = normalized.split(/[?#]/)[0] ?? normalized;
     return basePart.endsWith(".html") ? basePart : `${basePart}.html`;
   }

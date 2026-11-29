@@ -17,7 +17,6 @@ import type {
   CompiledBlacklistContext,
   NovelFullCard,
   NovelFullUserPreferences,
-  PreferenceProvider,
 } from "./types.js";
 
 // Pre-allocated static UI option array for excluded genres
@@ -26,7 +25,9 @@ const UI_GENRE_OPTIONS = NOVELFULL_GENRES.map((g) => ({
   title: g.title,
 }));
 
-const GENRE_Lookup_MAP: ReadonlyMap<string, string> = new Map(
+const TRIM_HYPHENS_REGEX = /^-|-$/g;
+
+const GENRE_LOOKUP_MAP: ReadonlyMap<string, string> = new Map(
   NOVELFULL_GENRES.flatMap((g) => [
     [g.id.toLowerCase(), g.title.toLowerCase()],
     [g.slug.toLowerCase(), g.title.toLowerCase()],
@@ -63,11 +64,6 @@ function hasObjectStore(): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function invalidatePreferencesCache(): void {
-  isHydrated = false;
-  inflightHydration = null;
 }
 
 const HTML_ENTITY_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -356,16 +352,18 @@ export function compileBlacklistContext(
     const clean = rawGenre.trim().toLowerCase();
     if (!clean) return;
     excludedGenreSet.add(clean);
-    const slug = clean.replace(NON_ALPHANUMERIC_SLUG_REGEX, "-").replace(/^-|-$/g, "");
+    const slug = clean
+      .replace(NON_ALPHANUMERIC_SLUG_REGEX, "-")
+      .replace(TRIM_HYPHENS_REGEX, "");
     if (slug) {
       excludedGenreSet.add(slug);
     }
-    const mapped = GENRE_Lookup_MAP.get(clean) ?? GENRE_Lookup_MAP.get(slug);
+    const mapped = GENRE_LOOKUP_MAP.get(clean) ?? GENRE_LOOKUP_MAP.get(slug);
     if (mapped) {
       excludedGenreSet.add(mapped);
       const mappedSlug = mapped
         .replace(NON_ALPHANUMERIC_SLUG_REGEX, "-")
-        .replace(/^-|-$/g, "");
+        .replace(TRIM_HYPHENS_REGEX, "");
       if (mappedSlug) {
         excludedGenreSet.add(mappedSlug);
       }
@@ -404,7 +402,7 @@ export function compileBlacklistContext(
 
       const slug = clean
         .replace(NON_ALPHANUMERIC_SLUG_REGEX, "-")
-        .replace(/^-|-$/g, "");
+        .replace(TRIM_HYPHENS_REGEX, "");
       if (slug) {
         excludedKeywordSet.add(slug);
         excludedPhrasesSet.add(slug);
@@ -456,7 +454,7 @@ export function isNovelAllowed(
       }
       const slug = lower
         .replace(NON_ALPHANUMERIC_SLUG_REGEX, "-")
-        .replace(/^-|-$/g, "");
+        .replace(TRIM_HYPHENS_REGEX, "");
       if (slug && ctx.excludedGenreSet.has(slug)) {
         return false;
       }
@@ -491,9 +489,9 @@ export function isNovelAllowed(
       return false;
     }
 
-    const wordRegex = new RegExp(WORD_TOKEN_REGEX.source, "g");
+    WORD_TOKEN_REGEX.lastIndex = 0;
     let match: RegExpExecArray | null;
-    while ((match = wordRegex.exec(titleLower)) !== null) {
+    while ((match = WORD_TOKEN_REGEX.exec(titleLower)) !== null) {
       const word = match[0];
       if (
         word &&
@@ -700,19 +698,5 @@ export async function updateUserPreferences(
 
   if (writeTasks.length > 0) {
     await Promise.all(writeTasks);
-  }
-}
-
-export class NovelFullPreferenceProvider implements PreferenceProvider {
-  async getSettingsPage(): Promise<UIForm | null> {
-    return buildSettingsForm();
-  }
-
-  async getPreferenceMenu(): Promise<UIForm | null> {
-    return buildSettingsForm();
-  }
-
-  async onFormSubmitted(_id: string, data: PopulatedForm): Promise<void> {
-    await updateUserPreferences(data);
   }
 }
