@@ -1,0 +1,4365 @@
+var global = globalThis;
+"use strict";
+var SourcePackage = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __esm = (fn, res) => function __init() {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  };
+  var __commonJS = (cb, mod) => function __require() {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  };
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // node_modules/esbuild-plugins-node-modules-polyfill/globals/process.js
+  var init_process = __esm({
+    "node_modules/esbuild-plugins-node-modules-polyfill/globals/process.js"() {
+    }
+  });
+
+  // node_modules/esbuild-plugins-node-modules-polyfill/globals/Buffer.js
+  var init_Buffer = __esm({
+    "node_modules/esbuild-plugins-node-modules-polyfill/globals/Buffer.js"() {
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/runtime/index.js
+  var require_runtime = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/runtime/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.instantiateSource = exports.buildVariantMetadata = exports.readSourceVariants = exports.readSourceInfo = exports.normalizeSourceEntry = exports.resolveDefaultExport = void 0;
+      var resolveDefaultExport = (sourceModule) => {
+        const value = sourceModule;
+        const resolved = typeof value === "object" && value !== null && "default" in value ? value.default : value;
+        if (typeof resolved !== "function" || !("info" in resolved)) {
+          throw new Error("Default export must be a class with a static 'info' property");
+        }
+        return resolved;
+      };
+      exports.resolveDefaultExport = resolveDefaultExport;
+      exports.normalizeSourceEntry = exports.resolveDefaultExport;
+      var readSourceInfo = (cls) => {
+        const info = cls.info;
+        if (!info || typeof info !== "object" || !info.id) {
+          throw new Error("Source class must have a static 'info' property with at least an 'id'");
+        }
+        return info;
+      };
+      exports.readSourceInfo = readSourceInfo;
+      var readSourceVariants = (cls) => {
+        const variants = cls.variants;
+        if (Array.isArray(variants) && variants.length > 0) {
+          return variants;
+        }
+        return [
+          {
+            id: cls.info.id,
+            name: cls.info.name,
+            languages: cls.info.languages
+          }
+        ];
+      };
+      exports.readSourceVariants = readSourceVariants;
+      var buildVariantMetadata = (info, variant) => {
+        var _a, _b, _c;
+        return {
+          ...info,
+          id: (_a = variant.id) != null ? _a : info.id,
+          name: (_b = variant.name) != null ? _b : info.name,
+          languages: (_c = variant.languages) != null ? _c : info.languages
+        };
+      };
+      exports.buildVariantMetadata = buildVariantMetadata;
+      var instantiateSource = (cls, variant) => {
+        return new cls(variant == null ? void 0 : variant.args);
+      };
+      exports.instantiateSource = instantiateSource;
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/builder.js
+  var require_builder = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/builder.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.NetworkClientBuilder = void 0;
+      var NetworkClientBuilder = class {
+        constructor() {
+          // Array of functions that transform requests
+          __publicField(this, "requestTransformers", []);
+          // Array of functions that transform responses
+          __publicField(this, "responseTransformers", []);
+          // Object representing HTTP headers, where each key-value pair represents a header
+          __publicField(this, "headers", {});
+          // Array of cookies
+          __publicField(this, "cookies", []);
+          // The maximum time to wait for a request to complete, in milliseconds
+          __publicField(this, "timeout");
+          // The number of requests allowed per second
+          __publicField(this, "requestsPerSecond");
+          // A function that determines whether a status code is considered successful
+          __publicField(this, "statusValidator");
+          // The maximum number of retries for a request
+          __publicField(this, "maxRetries");
+        }
+        /**
+         * Sets the rate limit for the NetworkClient.
+         *
+         * @param requests - The maximum number of requests to make per interval.
+         * @param interval - The length of the rate limiting interval in seconds.
+         * @returns The builder, to allow for method chaining.
+         */
+        setRateLimit(requests, interval) {
+          this.requestsPerSecond = requests / interval;
+          return this;
+        }
+        /**
+         * Adds a request interceptor to the NetworkClient.
+         *
+         * @param transformer - The interceptor to add. This should be a function that takes a request and modifies it in some way.
+         * @returns The builder, to allow for method chaining.
+         */
+        addRequestInterceptor(transformer) {
+          this.requestTransformers.push(transformer);
+          return this;
+        }
+        /**
+         * Adds a response interceptor to the NetworkClient.
+         *
+         * @param transformer - The interceptor to add. This should be a function that takes a response and modifies it in some way.
+         * @returns The builder, to allow for method chaining.
+         */
+        addResponseInterceptor(transformer) {
+          this.responseTransformers.push(transformer);
+          return this;
+        }
+        /**
+         * Sets the authorization token for the NetworkClient.
+         *
+         * @param token - The token to be included in the Authorization header of every request.
+         * @returns The builder, to allow for method chaining.
+         */
+        setAuthorizationToken(token) {
+          return this.addHeader("Authorization", token);
+        }
+        /**
+         * Sets the status validator for the NetworkClient.
+         *
+         * @param validator - A function that takes a status code and returns true if it is considered successful.
+         * @returns The builder, to allow for method chaining.
+         */
+        setStatusValidator(validator) {
+          this.statusValidator = validator;
+          return this;
+        }
+        /**
+         * Sets the timeout for requests made by the NetworkClient.
+         *
+         * @param timeout - The maximum time to wait for a request to complete, in milliseconds.
+         * @returns The builder, to allow for method chaining.
+         */
+        setTimeout(timeout) {
+          this.timeout = timeout;
+          return this;
+        }
+        /**
+         * Sets the maximum number of retries for this request by the NetworkClient.
+         *
+         * @param retries - The maximum number of retries for this request
+         * @returns The builder, to allow for method chaining.
+         */
+        setMaxRetries(retries) {
+          this.maxRetries = retries;
+          return this;
+        }
+        /**
+         * Sets a header for the NetworkClient.
+         *
+         * @param key - The name of the header
+         * @param value - The value of the header
+         * @returns The builder, to allow for method chaining.
+         */
+        addHeader(key, value) {
+          this.headers[key] = value;
+          return this;
+        }
+        /**
+         * Sets a cookie for the NetworkClient.
+         *
+         * @param cookie - The cookie to be included in every request.
+         * @returns The builder, to allow for method chaining.
+         */
+        addCookie(cookie) {
+          this.cookies.push(cookie);
+          return this;
+        }
+        /**
+         * Builds a NetworkClient using the parameters set on the builder.
+         *
+         * @returns A NetworkClient with the configured parameters.
+         */
+        build() {
+          return new NetworkClient(this);
+        }
+      };
+      exports.NetworkClientBuilder = NetworkClientBuilder;
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/client.js
+  var require_client = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/client.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/http.js
+  var require_http = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/http.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/request.js
+  var require_request = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/request.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/response.js
+  var require_response = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/response.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/transformer.js
+  var require_transformer = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/transformer.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/networking/index.js
+  var require_networking = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/networking/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        var desc = Object.getOwnPropertyDescriptor(m, k);
+        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+          desc = { enumerable: true, get: function() {
+            return m[k];
+          } };
+        }
+        Object.defineProperty(o, k2, desc);
+      }) : (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        o[k2] = m[k];
+      }));
+      var __exportStar = exports && exports.__exportStar || function(m, exports2) {
+        for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
+      };
+      Object.defineProperty(exports, "__esModule", { value: true });
+      __exportStar(require_builder(), exports);
+      __exportStar(require_client(), exports);
+      __exportStar(require_http(), exports);
+      __exportStar(require_request(), exports);
+      __exportStar(require_response(), exports);
+      __exportStar(require_transformer(), exports);
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/native.js
+  var require_native = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/native.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/destination.js
+  var require_destination = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/destination.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.URLDestination = URLDestination;
+      exports.ContentDestination = ContentDestination;
+      exports.ItemPageDestination = ItemPageDestination;
+      exports.ChapterDestination = ChapterDestination;
+      exports.ItemListDestination = ItemListDestination;
+      exports.NoDestination = NoDestination;
+      function URLDestination(props, title = null) {
+        return {
+          url: {
+            props,
+            title
+          }
+        };
+      }
+      function ContentDestination(props, title = null) {
+        return {
+          content: {
+            props,
+            title
+          }
+        };
+      }
+      function ItemPageDestination(props, title = null) {
+        return {
+          page: {
+            props,
+            title
+          }
+        };
+      }
+      function ChapterDestination(props) {
+        return {
+          chapter: {
+            props
+          }
+        };
+      }
+      function ItemListDestination(props, title = null) {
+        return {
+          list: {
+            props,
+            title
+          }
+        };
+      }
+      function NoDestination() {
+        return {
+          empty: {
+            props: {}
+          }
+        };
+      }
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/chapter.js
+  var require_chapter = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/chapter.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.ChapterLockedError = exports.ChapterUnavailableError = exports.SOURCE_CHAPTER_TEXT_LIMITS = exports.SourceChapterTextFormat = void 0;
+      var SourceChapterTextFormat;
+      (function(SourceChapterTextFormat2) {
+        SourceChapterTextFormat2["HTML"] = "html";
+        SourceChapterTextFormat2["PLAIN_TEXT"] = "plainText";
+      })(SourceChapterTextFormat || (exports.SourceChapterTextFormat = SourceChapterTextFormat = {}));
+      exports.SOURCE_CHAPTER_TEXT_LIMITS = Object.freeze({
+        bridgePayload: 4 * 1024 * 1024,
+        body: 2 * 1024 * 1024,
+        resources: 512,
+        resourceHref: 2048,
+        resourceURL: 8192,
+        resourceMediaType: 256
+      });
+      var ChapterUnavailableError = class extends Error {
+        constructor(message = "Chapter content is unavailable.") {
+          super(message);
+          this.name = "ChapterUnavailable";
+        }
+      };
+      exports.ChapterUnavailableError = ChapterUnavailableError;
+      var ChapterLockedError = class extends Error {
+        constructor(message = "Chapter content is locked.") {
+          super(message);
+          this.name = "ChapterLocked";
+        }
+      };
+      exports.ChapterLockedError = ChapterLockedError;
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/configuration.js
+  var require_configuration = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/configuration.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/content.js
+  var require_content = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/content.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.ContentRating = exports.TrackStatus = exports.ReadingMode = exports.ContentType = exports.ContentStatus = void 0;
+      var ContentStatus;
+      (function(ContentStatus2) {
+        ContentStatus2[ContentStatus2["UNKNOWN"] = 0] = "UNKNOWN";
+        ContentStatus2[ContentStatus2["ONGOING"] = 1] = "ONGOING";
+        ContentStatus2[ContentStatus2["COMPLETED"] = 2] = "COMPLETED";
+        ContentStatus2[ContentStatus2["CANCELLED"] = 3] = "CANCELLED";
+        ContentStatus2[ContentStatus2["HIATUS"] = 4] = "HIATUS";
+      })(ContentStatus || (exports.ContentStatus = ContentStatus = {}));
+      var ContentType;
+      (function(ContentType2) {
+        ContentType2[ContentType2["MANGA"] = 0] = "MANGA";
+        ContentType2[ContentType2["MANHUA"] = 1] = "MANHUA";
+        ContentType2[ContentType2["MANHWA"] = 2] = "MANHWA";
+        ContentType2[ContentType2["COMIC"] = 3] = "COMIC";
+        ContentType2[ContentType2["NOVEL"] = 4] = "NOVEL";
+      })(ContentType || (exports.ContentType = ContentType = {}));
+      var ReadingMode;
+      (function(ReadingMode2) {
+        ReadingMode2[ReadingMode2["PAGED_MANGA"] = 0] = "PAGED_MANGA";
+        ReadingMode2[ReadingMode2["PAGED_COMIC"] = 1] = "PAGED_COMIC";
+        ReadingMode2[ReadingMode2["PAGED_VERTICAL"] = 2] = "PAGED_VERTICAL";
+        ReadingMode2[ReadingMode2["VERTICAL"] = 3] = "VERTICAL";
+      })(ReadingMode || (exports.ReadingMode = ReadingMode = {}));
+      var TrackStatus;
+      (function(TrackStatus2) {
+        TrackStatus2[TrackStatus2["UNTRACKED"] = 0] = "UNTRACKED";
+        TrackStatus2[TrackStatus2["READING"] = 1] = "READING";
+        TrackStatus2[TrackStatus2["PLANNING"] = 2] = "PLANNING";
+        TrackStatus2[TrackStatus2["COMPLETED"] = 3] = "COMPLETED";
+        TrackStatus2[TrackStatus2["PAUSED"] = 4] = "PAUSED";
+        TrackStatus2[TrackStatus2["DROPPED"] = 5] = "DROPPED";
+        TrackStatus2[TrackStatus2["REPEATING"] = 6] = "REPEATING";
+      })(TrackStatus || (exports.TrackStatus = TrackStatus = {}));
+      var ContentRating;
+      (function(ContentRating2) {
+        ContentRating2[ContentRating2["EVERYONE"] = 0] = "EVERYONE";
+        ContentRating2[ContentRating2["SUGGESTIVE"] = 1] = "SUGGESTIVE";
+        ContentRating2[ContentRating2["MATURE"] = 2] = "MATURE";
+        ContentRating2[ContentRating2["UNKNOWN"] = 3] = "UNKNOWN";
+      })(ContentRating || (exports.ContentRating = ContentRating = {}));
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/item.js
+  var require_item = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/item.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/page.js
+  var require_page = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/page.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.PageSectionStyle = void 0;
+      var PageSectionStyle;
+      (function(PageSectionStyle2) {
+        PageSectionStyle2[PageSectionStyle2["DEFAULT"] = 0] = "DEFAULT";
+        PageSectionStyle2[PageSectionStyle2["DETAIL_VERTICAL"] = 1] = "DETAIL_VERTICAL";
+        PageSectionStyle2[PageSectionStyle2["DETAIL_HORIZONTAL"] = 2] = "DETAIL_HORIZONTAL";
+        PageSectionStyle2[PageSectionStyle2["GALLERY"] = 3] = "GALLERY";
+        PageSectionStyle2[PageSectionStyle2["LIST"] = 4] = "LIST";
+        PageSectionStyle2[PageSectionStyle2["GRID"] = 5] = "GRID";
+        PageSectionStyle2[PageSectionStyle2["TAG_GRID"] = 6] = "TAG_GRID";
+        PageSectionStyle2[PageSectionStyle2["TAG_LIST"] = 7] = "TAG_LIST";
+        PageSectionStyle2[PageSectionStyle2["BANNER"] = 8] = "BANNER";
+        PageSectionStyle2[PageSectionStyle2["HIGHLIGHT"] = 9] = "HIGHLIGHT";
+        PageSectionStyle2[PageSectionStyle2["READABLE"] = 10] = "READABLE";
+        PageSectionStyle2[PageSectionStyle2["MOSAIC"] = 11] = "MOSAIC";
+        PageSectionStyle2[PageSectionStyle2["RANKED"] = 12] = "RANKED";
+        PageSectionStyle2[PageSectionStyle2["STORY_RAIL"] = 13] = "STORY_RAIL";
+        PageSectionStyle2[PageSectionStyle2["EDITORIAL"] = 14] = "EDITORIAL";
+        PageSectionStyle2[PageSectionStyle2["THREE_STACK"] = 15] = "THREE_STACK";
+        PageSectionStyle2[PageSectionStyle2["WINDOWPANE"] = 16] = "WINDOWPANE";
+        PageSectionStyle2[PageSectionStyle2["SIDECAR"] = 17] = "SIDECAR";
+        PageSectionStyle2[PageSectionStyle2["DUET"] = 18] = "DUET";
+        PageSectionStyle2[PageSectionStyle2["TAPESTRY"] = 19] = "TAPESTRY";
+      })(PageSectionStyle || (exports.PageSectionStyle = PageSectionStyle = {}));
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/delegate.js
+  var require_delegate = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/delegate.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/tag.js
+  var require_tag = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/tag.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/updates.js
+  var require_updates = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/updates.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/source.js
+  var require_source = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/source.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/filter.js
+  var require_filter = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/filter.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.ToggleFilter = ToggleFilter;
+      exports.TextFilter = TextFilter;
+      exports.PickerFilter = PickerFilter;
+      exports.SelectFilter = SelectFilter;
+      exports.SearchFilter = SearchFilter;
+      function ToggleFilter() {
+        return {
+          toggle: {
+            props: true
+          }
+        };
+      }
+      function TextFilter() {
+        return {
+          text: {
+            props: true
+          }
+        };
+      }
+      function PickerFilter(props) {
+        return {
+          picker: {
+            props
+          }
+        };
+      }
+      function SelectFilter(options, exclude = false) {
+        return {
+          select: {
+            props: {
+              options,
+              exclude
+            }
+          }
+        };
+      }
+      function SearchFilter(id, title, kind, subtitle) {
+        return {
+          id,
+          title,
+          subtitle,
+          kind
+        };
+      }
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/form.js
+  var require_form = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/form.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.UIKeyboardType = void 0;
+      exports.UIToggle = UIToggle;
+      exports.UIDatePicker = UIDatePicker;
+      exports.UIPicker = UIPicker;
+      exports.UISelect = UISelect;
+      exports.UIStepper = UIStepper;
+      exports.UITextField = UITextField;
+      exports.UIWebViewButton = UIWebViewButton;
+      exports.UIOAuthButton = UIOAuthButton;
+      var UIKeyboardType;
+      (function(UIKeyboardType2) {
+        UIKeyboardType2[UIKeyboardType2["ALPHANUMERIC"] = 0] = "ALPHANUMERIC";
+        UIKeyboardType2[UIKeyboardType2["EMAIL"] = 1] = "EMAIL";
+        UIKeyboardType2[UIKeyboardType2["NUMERIC"] = 2] = "NUMERIC";
+        UIKeyboardType2[UIKeyboardType2["NUMERIC_DECIMAL"] = 3] = "NUMERIC_DECIMAL";
+      })(UIKeyboardType || (exports.UIKeyboardType = UIKeyboardType = {}));
+      function UIToggle(props) {
+        return {
+          toggle: { props }
+        };
+      }
+      function UIDatePicker(props) {
+        return {
+          datepicker: { props }
+        };
+      }
+      function UIPicker(props) {
+        return {
+          picker: { props }
+        };
+      }
+      function UISelect(props) {
+        return {
+          select: {
+            props
+          }
+        };
+      }
+      function UIStepper(props) {
+        return {
+          stepper: { props }
+        };
+      }
+      function UITextField(props) {
+        return {
+          textfield: { props }
+        };
+      }
+      function UIWebViewButton(props) {
+        return {
+          webview: {
+            props
+          }
+        };
+      }
+      function UIOAuthButton(props) {
+        return {
+          oauth: {
+            props
+          }
+        };
+      }
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/image.js
+  var require_image = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/image.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/source/index.js
+  var require_source2 = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/source/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        var desc = Object.getOwnPropertyDescriptor(m, k);
+        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+          desc = { enumerable: true, get: function() {
+            return m[k];
+          } };
+        }
+        Object.defineProperty(o, k2, desc);
+      }) : (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        o[k2] = m[k];
+      }));
+      var __exportStar = exports && exports.__exportStar || function(m, exports2) {
+        for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
+      };
+      Object.defineProperty(exports, "__esModule", { value: true });
+      __exportStar(require_destination(), exports);
+      __exportStar(require_chapter(), exports);
+      __exportStar(require_configuration(), exports);
+      __exportStar(require_content(), exports);
+      __exportStar(require_item(), exports);
+      __exportStar(require_page(), exports);
+      __exportStar(require_delegate(), exports);
+      __exportStar(require_tag(), exports);
+      __exportStar(require_updates(), exports);
+      __exportStar(require_source(), exports);
+      __exportStar(require_filter(), exports);
+      __exportStar(require_form(), exports);
+      __exportStar(require_image(), exports);
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/store.js
+  var require_store = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/store.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/utils.js
+  var require_utils = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/utils.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/toolchain.js
+  var require_toolchain = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/toolchain.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/types/index.js
+  var require_types = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/types/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        var desc = Object.getOwnPropertyDescriptor(m, k);
+        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+          desc = { enumerable: true, get: function() {
+            return m[k];
+          } };
+        }
+        Object.defineProperty(o, k2, desc);
+      }) : (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        o[k2] = m[k];
+      }));
+      var __exportStar = exports && exports.__exportStar || function(m, exports2) {
+        for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
+      };
+      Object.defineProperty(exports, "__esModule", { value: true });
+      __exportStar(require_networking(), exports);
+      __exportStar(require_native(), exports);
+      __exportStar(require_source2(), exports);
+      __exportStar(require_store(), exports);
+      __exportStar(require_utils(), exports);
+      __exportStar(require_toolchain(), exports);
+    }
+  });
+
+  // node_modules/@suwatte/toolchain/dist/index.js
+  var require_dist = __commonJS({
+    "node_modules/@suwatte/toolchain/dist/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        var desc = Object.getOwnPropertyDescriptor(m, k);
+        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+          desc = { enumerable: true, get: function() {
+            return m[k];
+          } };
+        }
+        Object.defineProperty(o, k2, desc);
+      }) : (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        o[k2] = m[k];
+      }));
+      var __exportStar = exports && exports.__exportStar || function(m, exports2) {
+        for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
+      };
+      Object.defineProperty(exports, "__esModule", { value: true });
+      __exportStar(require_types(), exports);
+      __exportStar(require_runtime(), exports);
+    }
+  });
+
+  // vendor/cheerio/index.js
+  var require_cheerio = __commonJS({
+    "vendor/cheerio/index.js"(exports, module) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var VOID_TAGS = /* @__PURE__ */ new Set([
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr"
+      ]);
+      var RAW_TEXT_TAGS = /* @__PURE__ */ new Set(["script", "style"]);
+      var NAMED_ENTITIES = {
+        amp: "&",
+        lt: "<",
+        gt: ">",
+        quot: '"',
+        apos: "'",
+        nbsp: " ",
+        copy: "\xA9",
+        reg: "\xAE",
+        ndash: "\u2013",
+        mdash: "\u2014",
+        hellip: "\u2026",
+        hearts: "\u2665",
+        times: "\xD7"
+      };
+      function decodeEntities(str) {
+        if (!str || typeof str !== "string" || str.indexOf("&") === -1) {
+          return str || "";
+        }
+        return str.replace(/&(#(?:x[0-9a-fA-F]+|\d+)|[a-zA-Z0-9]+);/g, (full, entity) => {
+          if (entity.charCodeAt(0) === 35) {
+            const isHex = entity.charCodeAt(1) === 120 || entity.charCodeAt(1) === 88;
+            const code = parseInt(entity.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+            if (!Number.isNaN(code) && code > 0 && code <= 1114111) {
+              return String.fromCodePoint(code);
+            }
+            return full;
+          }
+          const lower = entity.toLowerCase();
+          return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, lower) ? NAMED_ENTITIES[lower] : full;
+        });
+      }
+      function parseAttributes(attrString) {
+        const attribs = {};
+        if (!attrString || !attrString.trim()) {
+          return attribs;
+        }
+        const attrRegex = /([a-zA-Z0-9_:@.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+        let match;
+        while ((match = attrRegex.exec(attrString)) !== null) {
+          const key = match[1].toLowerCase();
+          const rawVal = match[2] !== void 0 ? match[2] : match[3] !== void 0 ? match[3] : match[4] !== void 0 ? match[4] : "";
+          attribs[key] = decodeEntities(rawVal);
+        }
+        return attribs;
+      }
+      function parseHTML(html) {
+        const root = {
+          type: "root",
+          name: "root",
+          attribs: {},
+          children: [],
+          parent: null
+        };
+        if (typeof html !== "string" || html.length === 0) {
+          return root;
+        }
+        const stack = [root];
+        let pos = 0;
+        const len = html.length;
+        while (pos < len) {
+          const currentParent = stack[stack.length - 1];
+          if (currentParent.type === "tag" && RAW_TEXT_TAGS.has(currentParent.name)) {
+            const closePattern = new RegExp(`</${currentParent.name}\\s*>`, "ig");
+            closePattern.lastIndex = pos;
+            const closeMatch = closePattern.exec(html);
+            if (closeMatch) {
+              const rawText = html.slice(pos, closeMatch.index);
+              if (rawText.length > 0) {
+                currentParent.children.push({
+                  type: "text",
+                  name: "#text",
+                  data: rawText,
+                  attribs: {},
+                  children: [],
+                  parent: currentParent
+                });
+              }
+              stack.pop();
+              pos = closeMatch.index + closeMatch[0].length;
+              continue;
+            } else {
+              const rawText = html.slice(pos);
+              if (rawText.length > 0) {
+                currentParent.children.push({
+                  type: "text",
+                  name: "#text",
+                  data: rawText,
+                  attribs: {},
+                  children: [],
+                  parent: currentParent
+                });
+              }
+              break;
+            }
+          }
+          const ltIdx = html.indexOf("<", pos);
+          if (ltIdx === -1) {
+            const text = decodeEntities(html.slice(pos));
+            if (text.length > 0) {
+              currentParent.children.push({
+                type: "text",
+                name: "#text",
+                data: text,
+                attribs: {},
+                children: [],
+                parent: currentParent
+              });
+            }
+            break;
+          }
+          if (ltIdx > pos) {
+            const text = decodeEntities(html.slice(pos, ltIdx));
+            if (text.length > 0) {
+              currentParent.children.push({
+                type: "text",
+                name: "#text",
+                data: text,
+                attribs: {},
+                children: [],
+                parent: currentParent
+              });
+            }
+          }
+          if (html.startsWith("<!--", ltIdx)) {
+            const endComment = html.indexOf("-->", ltIdx + 4);
+            pos = endComment === -1 ? len : endComment + 3;
+            continue;
+          }
+          if (html.startsWith("<!", ltIdx) || html.startsWith("<?", ltIdx)) {
+            const gtIdx2 = html.indexOf(">", ltIdx + 2);
+            pos = gtIdx2 === -1 ? len : gtIdx2 + 1;
+            continue;
+          }
+          let gtIdx = ltIdx + 1;
+          let quoteChar = null;
+          while (gtIdx < len) {
+            const ch = html[gtIdx];
+            if (quoteChar) {
+              if (ch === quoteChar) {
+                quoteChar = null;
+              }
+            } else if (ch === '"' || ch === "'") {
+              quoteChar = ch;
+            } else if (ch === ">") {
+              break;
+            }
+            gtIdx++;
+          }
+          if (gtIdx >= len) {
+            break;
+          }
+          const tagContent = html.slice(ltIdx + 1, gtIdx).trim();
+          pos = gtIdx + 1;
+          if (!tagContent) {
+            continue;
+          }
+          if (tagContent.charCodeAt(0) === 47) {
+            const closeName = tagContent.slice(1).trim().split(/\s+/)[0].toLowerCase();
+            for (let i = stack.length - 1; i >= 1; i--) {
+              if (stack[i].name === closeName) {
+                stack.length = i;
+                break;
+              }
+            }
+            continue;
+          }
+          const selfClosing = tagContent.charCodeAt(tagContent.length - 1) === 47;
+          const cleanContent = selfClosing ? tagContent.slice(0, -1).trim() : tagContent;
+          const spaceMatch = /^([a-zA-Z0-9_:-]+)([\s\S]*)$/.exec(cleanContent);
+          if (!spaceMatch) {
+            continue;
+          }
+          const tagName = spaceMatch[1].toLowerCase();
+          const attrPart = spaceMatch[2] || "";
+          if ((tagName === "li" || tagName === "p" || tagName === "option") && currentParent.type === "tag" && currentParent.name === tagName && stack.length > 1) {
+            stack.pop();
+          }
+          const parentNode = stack[stack.length - 1];
+          const element = {
+            type: "tag",
+            name: tagName,
+            attribs: parseAttributes(attrPart),
+            children: [],
+            parent: parentNode
+          };
+          parentNode.children.push(element);
+          if (!selfClosing && !VOID_TAGS.has(tagName)) {
+            stack.push(element);
+          }
+        }
+        return root;
+      }
+      function getElementText(node) {
+        if (!node) return "";
+        if (node.type === "text") {
+          return node.data || "";
+        }
+        if (!Array.isArray(node.children) || node.children.length === 0) {
+          return "";
+        }
+        let out = "";
+        for (let i = 0; i < node.children.length; i++) {
+          out += getElementText(node.children[i]);
+        }
+        return out;
+      }
+      function serializeNode(node) {
+        if (!node) return "";
+        if (node.type === "text") {
+          return node.data || "";
+        }
+        if (node.type === "root") {
+          return (node.children || []).map(serializeNode).join("");
+        }
+        const attrs = Object.entries(node.attribs || {}).map(([k, v]) => `${k}="${String(v).replace(/"/g, "&quot;")}"`).join(" ");
+        const open = attrs ? `<${node.name} ${attrs}>` : `<${node.name}>`;
+        if (VOID_TAGS.has(node.name)) {
+          return open;
+        }
+        const inner = (node.children || []).map(serializeNode).join("");
+        return `${open}${inner}</${node.name}>`;
+      }
+      function serializeInnerHTML(node) {
+        if (!node || !Array.isArray(node.children)) return "";
+        return node.children.map(serializeNode).join("");
+      }
+      function cloneNode(node, parent = null) {
+        if (!node) return null;
+        const copy = {
+          type: node.type,
+          name: node.name,
+          attribs: { ...node.attribs || {} },
+          children: [],
+          parent
+        };
+        if (node.data !== void 0) {
+          copy.data = node.data;
+        }
+        if (Array.isArray(node.children)) {
+          copy.children = node.children.map((ch) => cloneNode(ch, copy));
+        }
+        return copy;
+      }
+      function splitTopLevel(selector, delimiter) {
+        const parts = [];
+        let current = "";
+        let bracketDepth = 0;
+        let parenDepth = 0;
+        let quote = null;
+        for (let i = 0; i < selector.length; i++) {
+          const ch = selector[i];
+          if (quote) {
+            current += ch;
+            if (ch === quote) quote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            quote = ch;
+            current += ch;
+            continue;
+          }
+          if (ch === "[") {
+            bracketDepth++;
+            current += ch;
+            continue;
+          }
+          if (ch === "]") {
+            bracketDepth = Math.max(0, bracketDepth - 1);
+            current += ch;
+            continue;
+          }
+          if (ch === "(") {
+            parenDepth++;
+            current += ch;
+            continue;
+          }
+          if (ch === ")") {
+            parenDepth = Math.max(0, parenDepth - 1);
+            current += ch;
+            continue;
+          }
+          if (bracketDepth === 0 && parenDepth === 0 && ch === delimiter) {
+            if (current.trim()) {
+              parts.push(current.trim());
+            }
+            current = "";
+            continue;
+          }
+          current += ch;
+        }
+        if (current.trim()) {
+          parts.push(current.trim());
+        }
+        return parts;
+      }
+      function tokenizeCombinators(selector) {
+        const tokens = [];
+        let current = "";
+        let bracketDepth = 0;
+        let parenDepth = 0;
+        let quote = null;
+        for (let i = 0; i < selector.length; i++) {
+          const ch = selector[i];
+          if (quote) {
+            current += ch;
+            if (ch === quote) quote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            quote = ch;
+            current += ch;
+            continue;
+          }
+          if (ch === "[") {
+            bracketDepth++;
+            current += ch;
+            continue;
+          }
+          if (ch === "]") {
+            bracketDepth = Math.max(0, bracketDepth - 1);
+            current += ch;
+            continue;
+          }
+          if (ch === "(") {
+            parenDepth++;
+            current += ch;
+            continue;
+          }
+          if (ch === ")") {
+            parenDepth = Math.max(0, parenDepth - 1);
+            current += ch;
+            continue;
+          }
+          if (bracketDepth === 0 && parenDepth === 0) {
+            if (ch === ">") {
+              if (current.trim()) {
+                tokens.push({ type: "compound", value: current.trim() });
+                current = "";
+              }
+              tokens.push({ type: "combinator", value: ">" });
+              continue;
+            }
+            if (/\s/.test(ch)) {
+              if (current.trim()) {
+                tokens.push({ type: "compound", value: current.trim() });
+                current = "";
+                let j = i + 1;
+                while (j < selector.length && /\s/.test(selector[j])) j++;
+                if (j < selector.length && selector[j] !== ">") {
+                  tokens.push({ type: "combinator", value: " " });
+                }
+                i = j - 1;
+              }
+              continue;
+            }
+          }
+          current += ch;
+        }
+        if (current.trim()) {
+          tokens.push({ type: "compound", value: current.trim() });
+        }
+        return tokens;
+      }
+      function matchesCompound(node, compound) {
+        var _a, _b, _c, _d, _e;
+        if (!node || node.type !== "tag") {
+          return false;
+        }
+        if (compound === "*") {
+          return true;
+        }
+        let rem = compound;
+        const attrChecks = [];
+        rem = rem.replace(/\[([^\]]+)\]/g, (_, inner) => {
+          attrChecks.push(inner.trim());
+          return "";
+        });
+        const pseudoChecks = [];
+        rem = rem.replace(/:([a-zA-Z-]+)(?:\(([^)]*)\))?/g, (_, name, arg) => {
+          pseudoChecks.push({ name: name.toLowerCase(), arg: arg !== void 0 ? arg.trim() : null });
+          return "";
+        });
+        let requiredId = null;
+        rem = rem.replace(/#([a-zA-Z0-9_-]+)/g, (_, id) => {
+          requiredId = id;
+          return "";
+        });
+        const requiredClasses = [];
+        rem = rem.replace(/\.([a-zA-Z0-9_-]+)/g, (_, cls) => {
+          requiredClasses.push(cls);
+          return "";
+        });
+        const tagName = rem.trim().toLowerCase();
+        if (tagName && tagName !== "*" && node.name !== tagName) {
+          return false;
+        }
+        if (requiredId !== null && (((_a = node.attribs) == null ? void 0 : _a.id) || "") !== requiredId) {
+          return false;
+        }
+        if (requiredClasses.length > 0) {
+          const classAttr = ((_b = node.attribs) == null ? void 0 : _b.class) || "";
+          if (!classAttr) return false;
+          const nodeClasses = classAttr.trim().split(/\s+/);
+          for (let i = 0; i < requiredClasses.length; i++) {
+            if (!nodeClasses.includes(requiredClasses[i])) {
+              return false;
+            }
+          }
+        }
+        for (let i = 0; i < attrChecks.length; i++) {
+          const expr = attrChecks[i];
+          const m = /^([a-zA-Z0-9_:@.-]+)\s*(?:([*^$~|]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"']*)))?$/.exec(
+            expr
+          );
+          if (!m) return false;
+          const attrName = m[1].toLowerCase();
+          const op = m[2];
+          const expected = m[3] !== void 0 ? m[3] : m[4] !== void 0 ? m[4] : m[5] || "";
+          const hasAttr = node.attribs && Object.prototype.hasOwnProperty.call(node.attribs, attrName);
+          if (!op) {
+            if (!hasAttr) return false;
+            continue;
+          }
+          const actual = hasAttr ? String(node.attribs[attrName]) : "";
+          if (!hasAttr) return false;
+          if (op === "=" && actual !== expected) return false;
+          if (op === "*=" && !actual.includes(expected)) return false;
+          if (op === "^=" && !actual.startsWith(expected)) return false;
+          if (op === "$=" && !actual.endsWith(expected)) return false;
+          if (op === "~=" && !actual.trim().split(/\s+/).includes(expected)) return false;
+          if (op === "|=" && actual !== expected && !actual.startsWith(`${expected}-`))
+            return false;
+        }
+        for (let i = 0; i < pseudoChecks.length; i++) {
+          const { name, arg } = pseudoChecks[i];
+          if (name === "contains") {
+            const needle = (arg || "").replace(/^["']|["']$/g, "");
+            if (!getElementText(node).includes(needle)) {
+              return false;
+            }
+          } else if (name === "not" && arg) {
+            if (matchesSelector(node, arg)) {
+              return false;
+            }
+          } else if (name === "first-child" || name === "first") {
+            const siblings = (((_c = node.parent) == null ? void 0 : _c.children) || []).filter((c) => c.type === "tag");
+            if (siblings[0] !== node) return false;
+          } else if (name === "last-child" || name === "last") {
+            const siblings = (((_d = node.parent) == null ? void 0 : _d.children) || []).filter((c) => c.type === "tag");
+            if (siblings[siblings.length - 1] !== node) return false;
+          } else if (name === "nth-child" && arg) {
+            const siblings = (((_e = node.parent) == null ? void 0 : _e.children) || []).filter((c) => c.type === "tag");
+            const idx = siblings.indexOf(node) + 1;
+            const n = parseInt(arg, 10);
+            if (!Number.isNaN(n) && idx !== n) return false;
+          }
+        }
+        return true;
+      }
+      function matchesTokenSequence(node, tokens, tokenIndex) {
+        if (tokenIndex < 0) return true;
+        const token = tokens[tokenIndex];
+        if (!token || token.type !== "compound") return false;
+        if (!matchesCompound(node, token.value)) return false;
+        if (tokenIndex === 0) return true;
+        const combinator = tokens[tokenIndex - 1];
+        if (!combinator || combinator.type !== "combinator") return false;
+        if (combinator.value === ">") {
+          return node.parent !== null && node.parent.type === "tag" && matchesTokenSequence(node.parent, tokens, tokenIndex - 2);
+        }
+        let curr = node.parent;
+        while (curr && curr.type === "tag") {
+          if (matchesTokenSequence(curr, tokens, tokenIndex - 2)) {
+            return true;
+          }
+          curr = curr.parent;
+        }
+        return false;
+      }
+      function matchesSelector(node, selector) {
+        if (!node || node.type !== "tag" || !selector) return false;
+        const groups = splitTopLevel(selector, ",");
+        for (let i = 0; i < groups.length; i++) {
+          const tokens = tokenizeCombinators(groups[i]);
+          if (tokens.length > 0 && matchesTokenSequence(node, tokens, tokens.length - 1)) {
+            return true;
+          }
+        }
+        return false;
+      }
+      function collectDescendants(rootNode, out) {
+        if (!rootNode || !Array.isArray(rootNode.children)) return;
+        for (let i = 0; i < rootNode.children.length; i++) {
+          const child = rootNode.children[i];
+          if (child.type === "tag") {
+            out.push(child);
+            collectDescendants(child, out);
+          }
+        }
+      }
+      function querySelectorAll(roots, selector) {
+        if (!selector || typeof selector !== "string") return [];
+        const results = [];
+        const seen = /* @__PURE__ */ new Set();
+        const candidates = [];
+        for (let i = 0; i < roots.length; i++) {
+          collectDescendants(roots[i], candidates);
+        }
+        const groups = splitTopLevel(selector, ",");
+        const groupTokens = groups.map(tokenizeCombinators).filter((t) => t.length > 0);
+        for (let i = 0; i < candidates.length; i++) {
+          const el = candidates[i];
+          if (seen.has(el)) continue;
+          for (let g = 0; g < groupTokens.length; g++) {
+            const tokens = groupTokens[g];
+            if (matchesTokenSequence(el, tokens, tokens.length - 1)) {
+              seen.add(el);
+              results.push(el);
+              break;
+            }
+          }
+        }
+        return results;
+      }
+      var CheerioCollection = class _CheerioCollection {
+        constructor(elements = [], root = null) {
+          this._root = root;
+          const list = Array.isArray(elements) ? elements : [elements];
+          this.length = list.length;
+          for (let i = 0; i < list.length; i++) {
+            this[i] = list[i];
+          }
+        }
+        [Symbol.iterator]() {
+          let index = 0;
+          const len = this.length;
+          return {
+            next: () => {
+              if (index < len) {
+                return { value: this[index++], done: false };
+              }
+              return { value: void 0, done: true };
+            }
+          };
+        }
+        toArray() {
+          const arr = [];
+          for (let i = 0; i < this.length; i++) {
+            arr.push(this[i]);
+          }
+          return arr;
+        }
+        get(index) {
+          if (index === void 0) {
+            return this.toArray();
+          }
+          const idx = index < 0 ? this.length + index : index;
+          return this[idx];
+        }
+        eq(index) {
+          const el = this.get(index);
+          return new _CheerioCollection(el ? [el] : [], this._root);
+        }
+        first() {
+          return this.eq(0);
+        }
+        last() {
+          return this.eq(this.length - 1);
+        }
+        find(selector) {
+          return new _CheerioCollection(
+            querySelectorAll(this.toArray(), selector),
+            this._root
+          );
+        }
+        filter(predicate) {
+          const matched = [];
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            if (typeof predicate === "string") {
+              if (matchesSelector(el, predicate)) {
+                matched.push(el);
+              }
+            } else if (typeof predicate === "function") {
+              if (predicate.call(el, i, el)) {
+                matched.push(el);
+              }
+            }
+          }
+          return new _CheerioCollection(matched, this._root);
+        }
+        not(predicate) {
+          const matched = [];
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            if (typeof predicate === "string") {
+              if (!matchesSelector(el, predicate)) {
+                matched.push(el);
+              }
+            } else if (typeof predicate === "function") {
+              if (!predicate.call(el, i, el)) {
+                matched.push(el);
+              }
+            }
+          }
+          return new _CheerioCollection(matched, this._root);
+        }
+        children(selector) {
+          var _a;
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let i = 0; i < this.length; i++) {
+            const children = ((_a = this[i]) == null ? void 0 : _a.children) || [];
+            for (let j = 0; j < children.length; j++) {
+              const ch = children[j];
+              if (ch.type === "tag" && !seen.has(ch)) {
+                if (!selector || matchesSelector(ch, selector)) {
+                  seen.add(ch);
+                  out.push(ch);
+                }
+              }
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        parent(selector) {
+          var _a;
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let i = 0; i < this.length; i++) {
+            const p = (_a = this[i]) == null ? void 0 : _a.parent;
+            if (p && p.type === "tag" && !seen.has(p)) {
+              if (!selector || matchesSelector(p, selector)) {
+                seen.add(p);
+                out.push(p);
+              }
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        parents(selector) {
+          var _a;
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let i = 0; i < this.length; i++) {
+            let p = (_a = this[i]) == null ? void 0 : _a.parent;
+            while (p && p.type === "tag") {
+              if (!seen.has(p) && (!selector || matchesSelector(p, selector))) {
+                seen.add(p);
+                out.push(p);
+              }
+              p = p.parent;
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        closest(selector) {
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let i = 0; i < this.length; i++) {
+            let curr = this[i];
+            while (curr && curr.type === "tag") {
+              if (matchesSelector(curr, selector)) {
+                if (!seen.has(curr)) {
+                  seen.add(curr);
+                  out.push(curr);
+                }
+                break;
+              }
+              curr = curr.parent;
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        next(selector) {
+          var _a;
+          const out = [];
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            const siblings = (((_a = el == null ? void 0 : el.parent) == null ? void 0 : _a.children) || []).filter((c) => c.type === "tag");
+            const idx = siblings.indexOf(el);
+            if (idx !== -1 && idx + 1 < siblings.length) {
+              const nxt = siblings[idx + 1];
+              if (!selector || matchesSelector(nxt, selector)) {
+                out.push(nxt);
+              }
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        prev(selector) {
+          var _a;
+          const out = [];
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            const siblings = (((_a = el == null ? void 0 : el.parent) == null ? void 0 : _a.children) || []).filter((c) => c.type === "tag");
+            const idx = siblings.indexOf(el);
+            if (idx > 0) {
+              const prv = siblings[idx - 1];
+              if (!selector || matchesSelector(prv, selector)) {
+                out.push(prv);
+              }
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        siblings(selector) {
+          var _a;
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            const siblings = (((_a = el == null ? void 0 : el.parent) == null ? void 0 : _a.children) || []).filter((c) => c.type === "tag");
+            for (let j = 0; j < siblings.length; j++) {
+              const s = siblings[j];
+              if (s !== el && !seen.has(s) && (!selector || matchesSelector(s, selector))) {
+                seen.add(s);
+                out.push(s);
+              }
+            }
+          }
+          return new _CheerioCollection(out, this._root);
+        }
+        each(callback) {
+          for (let i = 0; i < this.length; i++) {
+            if (callback.call(this[i], i, this[i]) === false) {
+              break;
+            }
+          }
+          return this;
+        }
+        map(callback) {
+          const mapped = [];
+          for (let i = 0; i < this.length; i++) {
+            const res = callback.call(this[i], i, this[i]);
+            if (res !== null && res !== void 0) {
+              mapped.push(res);
+            }
+          }
+          return new _CheerioCollection(mapped, this._root);
+        }
+        text() {
+          let out = "";
+          for (let i = 0; i < this.length; i++) {
+            out += getElementText(this[i]);
+          }
+          return out;
+        }
+        html() {
+          if (this.length === 0) return null;
+          return serializeInnerHTML(this[0]);
+        }
+        attr(name, value) {
+          if (!name) return void 0;
+          const key = String(name).toLowerCase();
+          if (value !== void 0) {
+            for (let i = 0; i < this.length; i++) {
+              if (this[i] && this[i].attribs) {
+                this[i].attribs[key] = String(value);
+              }
+            }
+            return this;
+          }
+          const first = this[0];
+          if (!first || !first.attribs) return void 0;
+          return Object.prototype.hasOwnProperty.call(first.attribs, key) ? first.attribs[key] : void 0;
+        }
+        data(name) {
+          var _a;
+          if (!name) return void 0;
+          const dashed = String(name).replace(/([A-Z])/g, "-$1").toLowerCase();
+          return (_a = this.attr(`data-${dashed}`)) != null ? _a : this.attr(String(name));
+        }
+        val() {
+          if (this.length === 0) return void 0;
+          const first = this[0];
+          if (!first) return void 0;
+          if (first.name === "textarea") {
+            return getElementText(first);
+          }
+          return this.attr("value");
+        }
+        hasClass(className) {
+          var _a, _b;
+          if (!className) return false;
+          for (let i = 0; i < this.length; i++) {
+            const cls = (_b = (_a = this[i]) == null ? void 0 : _a.attribs) == null ? void 0 : _b.class;
+            if (cls && cls.trim().split(/\s+/).includes(className)) {
+              return true;
+            }
+          }
+          return false;
+        }
+        is(selector) {
+          if (!selector) return false;
+          for (let i = 0; i < this.length; i++) {
+            if (matchesSelector(this[i], selector)) {
+              return true;
+            }
+          }
+          return false;
+        }
+        clone() {
+          const cloned = [];
+          for (let i = 0; i < this.length; i++) {
+            cloned.push(cloneNode(this[i], null));
+          }
+          return new _CheerioCollection(cloned, this._root);
+        }
+        remove() {
+          for (let i = 0; i < this.length; i++) {
+            const el = this[i];
+            if (el && el.parent && Array.isArray(el.parent.children)) {
+              const idx = el.parent.children.indexOf(el);
+              if (idx !== -1) {
+                el.parent.children.splice(idx, 1);
+              }
+              el.parent = null;
+            }
+          }
+          return this;
+        }
+      };
+      function load(html) {
+        const root = parseHTML(typeof html === "string" ? html : String(html != null ? html : ""));
+        function $(selector, context) {
+          if (!selector) {
+            return new CheerioCollection([], root);
+          }
+          if (selector instanceof CheerioCollection) {
+            return selector;
+          }
+          if (typeof selector === "object" && selector !== null) {
+            if (Array.isArray(selector)) {
+              return new CheerioCollection(selector, root);
+            }
+            return new CheerioCollection([selector], root);
+          }
+          if (typeof selector === "string") {
+            const trimmed = selector.trim();
+            if (trimmed.charCodeAt(0) === 60 && trimmed.charCodeAt(trimmed.length - 1) === 62) {
+              const frag = parseHTML(trimmed);
+              return new CheerioCollection(frag.children, root);
+            }
+            let searchRoots = [root];
+            if (context) {
+              if (typeof context === "string") {
+                searchRoots = querySelectorAll([root], context);
+              } else if (context instanceof CheerioCollection) {
+                searchRoots = context.toArray();
+              } else if (typeof context === "object") {
+                searchRoots = [context];
+              }
+            }
+            return new CheerioCollection(
+              querySelectorAll(searchRoots, trimmed),
+              root
+            );
+          }
+          return new CheerioCollection([], root);
+        }
+        $.load = load;
+        $.root = () => new CheerioCollection([root], root);
+        $.html = (el) => {
+          if (!el) return serializeNode(root);
+          if (el instanceof CheerioCollection) {
+            return el.toArray().map(serializeNode).join("");
+          }
+          return serializeNode(el);
+        };
+        $.text = (els) => {
+          if (!els) return getElementText(root);
+          if (els instanceof CheerioCollection) return els.text();
+          if (Array.isArray(els)) return els.map(getElementText).join("");
+          return getElementText(els);
+        };
+        return $;
+      }
+      module.exports = {
+        load,
+        default: { load }
+      };
+    }
+  });
+
+  // __temp__/sources/org.weebcentral/constants.js
+  var require_constants = __commonJS({
+    "__temp__/sources/org.weebcentral/constants.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WEEBCENTRAL_OFFICIAL_OPTIONS = exports.WEEBCENTRAL_ADULT_OPTIONS = exports.WEEBCENTRAL_SORT_OPTIONS = exports.ADULT_TAGS_SET = exports.WEEBCENTRAL_TAGS = exports.WEEBCENTRAL_STATUSES = exports.WEEBCENTRAL_FORMATS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.STANDARD_HEADERS = exports.getApiHeadersForMode = exports.STRICT_BROWSER_PAGE_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_PAGE_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_PAGE_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CHAPTER_URL_REGEX = exports.SERIES_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.CHAPTERS_BASE_URL = exports.SERIES_BASE_URL = exports.LATEST_UPDATES_ENDPOINT = exports.HOT_UPDATES_ENDPOINT = exports.SEARCH_DATA_ENDPOINT = exports.THUMBNAIL_FILENAME = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.normalizeConnectionBrowsingMode = normalizeConnectionBrowsingMode;
+      exports.normalizeChapterCacheBuffer = normalizeChapterCacheBuffer;
+      exports.getChapterCacheBufferMs = getChapterCacheBufferMs;
+      exports.getImageHeadersForMode = getImageHeadersForMode;
+      exports.getPageHeadersForMode = getPageHeadersForMode;
+      exports.SOURCE_ID = "org.weebcentral";
+      exports.SOURCE_NAME = "Weeb Central";
+      exports.SOURCE_VERSION = 1;
+      exports.BASE_URL = "https://weebcentral.com";
+      exports.REFERER_URL = "https://weebcentral.com/";
+      exports.ORIGIN_URL = "https://weebcentral.com";
+      exports.CLOUDFLARE_FALLBACK_URL = "https://weebcentral.com";
+      exports.FALLBACK_COVER_URL = "https://weebcentral.com/static/images/brand.png";
+      exports.THUMBNAIL_FILENAME = "weebcentral.png";
+      exports.SEARCH_DATA_ENDPOINT = `${exports.BASE_URL}/search/data`;
+      exports.HOT_UPDATES_ENDPOINT = `${exports.BASE_URL}/hot-updates`;
+      exports.LATEST_UPDATES_ENDPOINT = `${exports.BASE_URL}/latest-updates`;
+      exports.SERIES_BASE_URL = `${exports.BASE_URL}/series`;
+      exports.CHAPTERS_BASE_URL = `${exports.BASE_URL}/chapters`;
+      exports.DEFAULT_PAGE_SIZE = 32;
+      exports.RATE_LIMIT_PER_SECOND = 2;
+      exports.SERIES_URL_REGEX = /^https?:\/\/(?:www\.)?weebcentral\.com\/series\/([^/?#]+)/i;
+      exports.CHAPTER_URL_REGEX = /^https?:\/\/(?:www\.)?weebcentral\.com\/chapters\/([^/?#]+)/i;
+      exports.MOBILE_SAFARI_USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1";
+      exports.DEFAULT_CONNECTION_BROWSING_MODE = "mobile_safari";
+      exports.CONNECTION_BROWSING_MODE_OPTIONS = [
+        { id: "mobile_safari", title: "Mobile Safari Mimicry (Recommended)" },
+        { id: "standard_native", title: "Standard / Native" },
+        { id: "strict_browser", title: "Strict Browser" }
+      ];
+      exports.DEFAULT_CHAPTER_CACHE_BUFFER = "5m";
+      exports.CHAPTER_CACHE_BUFFER_OPTIONS = [
+        { id: "off", title: "Off (No Buffer)" },
+        { id: "5m", title: "5 Minutes Buffer (Default)" },
+        { id: "15m", title: "15 Minutes Buffer" }
+      ];
+      exports.CHAPTER_CACHE_BUFFER_DURATION_MS = Object.freeze({
+        off: 0,
+        "5m": 5 * 60 * 1e3,
+        "15m": 15 * 60 * 1e3
+      });
+      exports.MOBILE_SAFARI_IMAGE_HEADERS = Object.freeze({
+        "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
+        Referer: exports.REFERER_URL,
+        Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
+      });
+      exports.MOBILE_SAFARI_PAGE_HEADERS = Object.freeze({
+        "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
+        Referer: exports.REFERER_URL,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
+      });
+      exports.STANDARD_NATIVE_IMAGE_HEADERS = Object.freeze({
+        Referer: exports.REFERER_URL
+      });
+      exports.STANDARD_NATIVE_PAGE_HEADERS = Object.freeze({
+        Referer: exports.REFERER_URL,
+        Accept: "text/html,application/xhtml+xml,*/*;q=0.8"
+      });
+      exports.STRICT_BROWSER_IMAGE_HEADERS = Object.freeze({
+        "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
+        Referer: exports.REFERER_URL,
+        Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Sec-Fetch-Dest": "image",
+        "Sec-Fetch-Mode": "no-cors",
+        "Sec-Fetch-Site": "cross-site"
+      });
+      exports.STRICT_BROWSER_PAGE_HEADERS = Object.freeze({
+        "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
+        Referer: exports.REFERER_URL,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+        "Cache-Control": "no-cache"
+      });
+      function normalizeConnectionBrowsingMode(raw) {
+        if (raw === "standard_native" || raw === "strict_browser" || raw === "mobile_safari") {
+          return raw;
+        }
+        return exports.DEFAULT_CONNECTION_BROWSING_MODE;
+      }
+      function normalizeChapterCacheBuffer(raw) {
+        if (raw === "off" || raw === "5m" || raw === "15m") {
+          return raw;
+        }
+        return exports.DEFAULT_CHAPTER_CACHE_BUFFER;
+      }
+      function getChapterCacheBufferMs(option) {
+        return exports.CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
+      }
+      function getImageHeadersForMode(mode) {
+        switch (normalizeConnectionBrowsingMode(mode)) {
+          case "standard_native":
+            return { ...exports.STANDARD_NATIVE_IMAGE_HEADERS };
+          case "strict_browser":
+            return { ...exports.STRICT_BROWSER_IMAGE_HEADERS };
+          case "mobile_safari":
+          default:
+            return { ...exports.MOBILE_SAFARI_IMAGE_HEADERS };
+        }
+      }
+      function getPageHeadersForMode(mode) {
+        switch (normalizeConnectionBrowsingMode(mode)) {
+          case "standard_native":
+            return { ...exports.STANDARD_NATIVE_PAGE_HEADERS };
+          case "strict_browser":
+            return { ...exports.STRICT_BROWSER_PAGE_HEADERS };
+          case "mobile_safari":
+          default:
+            return { ...exports.MOBILE_SAFARI_PAGE_HEADERS };
+        }
+      }
+      exports.getApiHeadersForMode = getPageHeadersForMode;
+      exports.STANDARD_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
+      exports.PREF_KEYS = {
+        CONNECTION_BROWSING_MODE: "connection_browsing_mode",
+        CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
+        ENABLED_FORMATS: "weebcentral_pref_enabled_formats",
+        SHOW_ADULT: "weebcentral_pref_show_adult",
+        EXCLUDED_TAGS: "weebcentral_pref_excluded_tags"
+      };
+      exports.FORMAT_PREFERENCE_OPTIONS = [
+        { id: "Manga", title: "Manga (Japanese comics)" },
+        { id: "Manhwa", title: "Manhwa (Korean webtoons)" },
+        { id: "Manhua", title: "Manhua (Chinese comics)" },
+        { id: "OEL", title: "OEL (Original English Language)" }
+      ];
+      exports.DEFAULT_ENABLED_FORMATS = Object.freeze([
+        "Manga",
+        "Manhwa",
+        "Manhua",
+        "OEL"
+      ]);
+      exports.WEEBCENTRAL_FORMATS = [
+        { id: "all", title: "All" },
+        { id: "Manga", title: "Manga" },
+        { id: "Manhwa", title: "Manhwa" },
+        { id: "Manhua", title: "Manhua" },
+        { id: "OEL", title: "OEL" }
+      ];
+      exports.WEEBCENTRAL_STATUSES = [
+        { id: "all", title: "All" },
+        { id: "Ongoing", title: "Ongoing" },
+        { id: "Complete", title: "Completed" },
+        { id: "Hiatus", title: "Hiatus" },
+        { id: "Canceled", title: "Canceled" }
+      ];
+      exports.WEEBCENTRAL_TAGS = [
+        { id: "Action", title: "Action" },
+        { id: "Adult", title: "Adult", nsfw: true },
+        { id: "Adventure", title: "Adventure" },
+        { id: "Comedy", title: "Comedy" },
+        { id: "Doujinshi", title: "Doujinshi", nsfw: true },
+        { id: "Drama", title: "Drama" },
+        { id: "Ecchi", title: "Ecchi", nsfw: true },
+        { id: "Fantasy", title: "Fantasy" },
+        { id: "Gender Bender", title: "Gender Bender" },
+        { id: "Harem", title: "Harem" },
+        { id: "Hentai", title: "Hentai", nsfw: true },
+        { id: "Historical", title: "Historical" },
+        { id: "Horror", title: "Horror" },
+        { id: "Isekai", title: "Isekai" },
+        { id: "Josei", title: "Josei" },
+        { id: "Lolicon", title: "Lolicon", nsfw: true },
+        { id: "Martial Arts", title: "Martial Arts" },
+        { id: "Mature", title: "Mature", nsfw: true },
+        { id: "Mecha", title: "Mecha" },
+        { id: "Mystery", title: "Mystery" },
+        { id: "Psychological", title: "Psychological" },
+        { id: "Romance", title: "Romance" },
+        { id: "School Life", title: "School Life" },
+        { id: "Sci-fi", title: "Sci-fi" },
+        { id: "Seinen", title: "Seinen" },
+        { id: "Shotacon", title: "Shotacon", nsfw: true },
+        { id: "Shoujo", title: "Shoujo" },
+        { id: "Shoujo Ai", title: "Shoujo Ai" },
+        { id: "Shounen", title: "Shounen" },
+        { id: "Shounen Ai", title: "Shounen Ai" },
+        { id: "Slice of Life", title: "Slice of Life" },
+        { id: "Smut", title: "Smut", nsfw: true },
+        { id: "Sports", title: "Sports" },
+        { id: "Supernatural", title: "Supernatural" },
+        { id: "Tragedy", title: "Tragedy" },
+        { id: "Yaoi", title: "Yaoi" },
+        { id: "Yuri", title: "Yuri" }
+      ];
+      exports.ADULT_TAGS_SET = new Set(exports.WEEBCENTRAL_TAGS.filter((tag) => tag.nsfw).map((tag) => tag.id.toLowerCase()));
+      exports.WEEBCENTRAL_SORT_OPTIONS = [
+        { id: "Best Match", title: "Best Match" },
+        { id: "Popularity", title: "Popularity" },
+        { id: "Subscribers", title: "Subscribers" },
+        { id: "Latest Updates", title: "Latest Updates" },
+        { id: "Recently Added", title: "Recently Added" },
+        { id: "Alphabet", title: "Alphabetical" }
+      ];
+      exports.WEEBCENTRAL_ADULT_OPTIONS = [
+        { id: "Any", title: "Any" },
+        { id: "False", title: "Hide Adult" },
+        { id: "True", title: "Adult Only" }
+      ];
+      exports.WEEBCENTRAL_OFFICIAL_OPTIONS = [
+        { id: "Any", title: "Any" },
+        { id: "True", title: "Official Only" },
+        { id: "False", title: "Unofficial Only" }
+      ];
+    }
+  });
+
+  // __temp__/sources/org.weebcentral/preferences.js
+  var require_preferences = __commonJS({
+    "__temp__/sources/org.weebcentral/preferences.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.normalizeChapterCacheBuffer = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getChapterCacheBufferMs = exports.getApiHeadersForMode = void 0;
+      exports.registerPreferencesInvalidationListener = registerPreferencesInvalidationListener;
+      exports.invalidatePreferencesCache = invalidatePreferencesCache;
+      exports.parseStringList = parseStringList;
+      exports.normalizeFormatToken = normalizeFormatToken;
+      exports.normalizeFormatsList = normalizeFormatsList;
+      exports.getUserPreferences = getUserPreferences;
+      exports.getConnectionBrowsingMode = getConnectionBrowsingMode;
+      exports.getChapterCacheBuffer = getChapterCacheBuffer;
+      exports.getChapterCacheBufferDurationMs = getChapterCacheBufferDurationMs;
+      exports.getShowAdultPreference = getShowAdultPreference;
+      exports.buildSettingsForm = buildSettingsForm;
+      exports.updateUserPreferences = updateUserPreferences;
+      var toolchain_1 = require_dist();
+      var constants_js_1 = require_constants();
+      Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_1.getApiHeadersForMode;
+      } });
+      Object.defineProperty(exports, "getChapterCacheBufferMs", { enumerable: true, get: function() {
+        return constants_js_1.getChapterCacheBufferMs;
+      } });
+      Object.defineProperty(exports, "getImageHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_1.getImageHeadersForMode;
+      } });
+      Object.defineProperty(exports, "getPageHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_1.getPageHeadersForMode;
+      } });
+      Object.defineProperty(exports, "normalizeChapterCacheBuffer", { enumerable: true, get: function() {
+        return constants_js_1.normalizeChapterCacheBuffer;
+      } });
+      Object.defineProperty(exports, "normalizeConnectionBrowsingMode", { enumerable: true, get: function() {
+        return constants_js_1.normalizeConnectionBrowsingMode;
+      } });
+      var PreferenceType;
+      (function(PreferenceType2) {
+        PreferenceType2["SELECT"] = "picker";
+        PreferenceType2["MULTI_SELECT"] = "select";
+        PreferenceType2["TOGGLE"] = "toggle";
+        PreferenceType2["TEXT"] = "textfield";
+      })(PreferenceType || (exports.PreferenceType = PreferenceType = {}));
+      var UI_CONNECTION_BROWSING_MODE_OPTIONS = constants_js_1.CONNECTION_BROWSING_MODE_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var UI_CHAPTER_CACHE_BUFFER_OPTIONS = constants_js_1.CHAPTER_CACHE_BUFFER_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var UI_FORMAT_PREFERENCE_OPTIONS = constants_js_1.FORMAT_PREFERENCE_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var UI_TAG_OPTIONS = constants_js_1.WEEBCENTRAL_TAGS.map((tag) => ({
+        id: tag.id,
+        title: tag.title
+      }));
+      function createDefaultPreferences() {
+        return {
+          connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
+          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
+          enabledFormats: [...constants_js_1.DEFAULT_ENABLED_FORMATS],
+          showAdult: false,
+          excludedTags: []
+        };
+      }
+      var memoryPreferences = createDefaultPreferences();
+      var isHydrated = false;
+      var hydrationGeneration = 0;
+      var inflightHydration = null;
+      var preferenceInvalidationListeners = /* @__PURE__ */ new Set();
+      function registerPreferencesInvalidationListener(listener) {
+        preferenceInvalidationListeners.add(listener);
+        return () => {
+          preferenceInvalidationListeners.delete(listener);
+        };
+      }
+      function invalidatePreferencesCache() {
+        hydrationGeneration += 1;
+        isHydrated = false;
+        inflightHydration = null;
+        memoryPreferences = createDefaultPreferences();
+        for (const listener of preferenceInvalidationListeners) {
+          try {
+            listener();
+          } catch {
+          }
+        }
+      }
+      function hasObjectStore() {
+        return typeof ObjectStore !== "undefined" && ObjectStore !== null;
+      }
+      function isRecord(value) {
+        return typeof value === "object" && value !== null && !Array.isArray(value);
+      }
+      function parseStringList(raw) {
+        var _a;
+        if (!raw)
+          return [];
+        if (Array.isArray(raw)) {
+          const result = [];
+          for (let i = 0, len = raw.length; i < len; i++) {
+            const trimmed = String(raw[i]).trim();
+            if (trimmed.length > 0) {
+              result.push(trimmed);
+            }
+          }
+          return result;
+        }
+        if (isRecord(raw) && Array.isArray(raw.include)) {
+          const inc = raw.include;
+          const result = [];
+          for (let i = 0, len = inc.length; i < len; i++) {
+            const trimmed = String(inc[i]).trim();
+            if (trimmed.length > 0) {
+              result.push(trimmed);
+            }
+          }
+          return result;
+        }
+        if (typeof raw === "string") {
+          const trimmed = raw.trim();
+          if (!trimmed)
+            return [];
+          if (trimmed.charCodeAt(0) === 91 && trimmed.charCodeAt(trimmed.length - 1) === 93) {
+            try {
+              const parsed = JSON.parse(trimmed);
+              if (Array.isArray(parsed)) {
+                const result2 = [];
+                for (let i = 0, len = parsed.length; i < len; i++) {
+                  const s = String(parsed[i]).trim();
+                  if (s.length > 0) {
+                    result2.push(s);
+                  }
+                }
+                return result2;
+              }
+            } catch {
+            }
+          }
+          const parts = trimmed.split(",");
+          const result = [];
+          for (let i = 0, len = parts.length; i < len; i++) {
+            const part = (_a = parts[i]) == null ? void 0 : _a.trim();
+            if (part) {
+              result.push(part);
+            }
+          }
+          return result;
+        }
+        return [];
+      }
+      var FORMAT_TOKENS = /* @__PURE__ */ new Map([
+        ["manga", "Manga"],
+        ["manhwa", "Manhwa"],
+        ["manwha", "Manhwa"],
+        ["manhua", "Manhua"],
+        ["oel", "OEL"],
+        ["comic", "OEL"],
+        ["webtoon", "Manhwa"]
+      ]);
+      function normalizeFormatToken(raw) {
+        var _a;
+        return (_a = FORMAT_TOKENS.get(raw.trim().toLowerCase())) != null ? _a : null;
+      }
+      function normalizeFormatsList(rawInput) {
+        const unique = /* @__PURE__ */ new Set();
+        if (isRecord(rawInput) && !Array.isArray(rawInput.include) && !Array.isArray(rawInput.exclude)) {
+          for (const [key, val] of Object.entries(rawInput)) {
+            if (val === true) {
+              const canonical = normalizeFormatToken(key);
+              if (canonical) {
+                unique.add(canonical);
+              }
+            }
+          }
+          return Array.from(unique);
+        }
+        const rawList = parseStringList(rawInput);
+        for (let i = 0, len = rawList.length; i < len; i++) {
+          const item = rawList[i];
+          if (item) {
+            const canonical = normalizeFormatToken(item);
+            if (canonical) {
+              unique.add(canonical);
+            }
+          }
+        }
+        return Array.from(unique);
+      }
+      async function hydratePreferencesFromStore(expectedGeneration) {
+        if (!hasObjectStore()) {
+          if (hydrationGeneration === expectedGeneration) {
+            isHydrated = true;
+          }
+          return memoryPreferences;
+        }
+        const defaults = createDefaultPreferences();
+        try {
+          const [storedBrowsingMode, storedChapterCacheBuffer, storedEnabledFormats, storedShowAdult, storedExcludedTags] = await Promise.all([
+            ObjectStore.string(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
+            ObjectStore.string(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
+            ObjectStore.get(constants_js_1.PREF_KEYS.ENABLED_FORMATS).catch(() => null),
+            ObjectStore.boolean(constants_js_1.PREF_KEYS.SHOW_ADULT).catch(() => null),
+            ObjectStore.get(constants_js_1.PREF_KEYS.EXCLUDED_TAGS).catch(() => null)
+          ]);
+          if (hydrationGeneration !== expectedGeneration) {
+            return memoryPreferences;
+          }
+          const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : defaults.connectionBrowsingMode;
+          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : defaults.chapterCacheBuffer;
+          let enabledFormats = defaults.enabledFormats;
+          if (storedEnabledFormats !== null && storedEnabledFormats !== void 0) {
+            const parsedFormats = normalizeFormatsList(storedEnabledFormats);
+            if (parsedFormats.length > 0) {
+              enabledFormats = parsedFormats;
+            }
+          }
+          const showAdult = typeof storedShowAdult === "boolean" ? storedShowAdult : defaults.showAdult;
+          const excludedTags = storedExcludedTags !== null && storedExcludedTags !== void 0 ? parseStringList(storedExcludedTags) : defaults.excludedTags;
+          memoryPreferences = {
+            connectionBrowsingMode,
+            chapterCacheBuffer,
+            enabledFormats,
+            showAdult,
+            excludedTags
+          };
+        } catch {
+        }
+        if (hydrationGeneration !== expectedGeneration) {
+          return memoryPreferences;
+        }
+        isHydrated = true;
+        return memoryPreferences;
+      }
+      async function getUserPreferences() {
+        if (isHydrated) {
+          return memoryPreferences;
+        }
+        if (inflightHydration) {
+          return inflightHydration;
+        }
+        const expectedGeneration = hydrationGeneration;
+        const promise = hydratePreferencesFromStore(expectedGeneration).finally(() => {
+          if (inflightHydration === promise) {
+            inflightHydration = null;
+          }
+        });
+        inflightHydration = promise;
+        return promise;
+      }
+      async function getConnectionBrowsingMode() {
+        return (await getUserPreferences()).connectionBrowsingMode;
+      }
+      async function getChapterCacheBuffer() {
+        return (await getUserPreferences()).chapterCacheBuffer;
+      }
+      async function getChapterCacheBufferDurationMs() {
+        const option = await getChapterCacheBuffer();
+        return (0, constants_js_1.getChapterCacheBufferMs)(option);
+      }
+      async function getShowAdultPreference() {
+        return (await getUserPreferences()).showAdult;
+      }
+      async function buildSettingsForm() {
+        const prefs = await getUserPreferences();
+        const connectionBrowsingModePickerProps = {
+          id: constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE,
+          title: "Connection / Browsing Mode",
+          description: "Controls the HTTP header fingerprint sent to WeebCentral and its image CDN.",
+          type: PreferenceType.SELECT,
+          options: UI_CONNECTION_BROWSING_MODE_OPTIONS,
+          currentValue: prefs.connectionBrowsingMode,
+          defaultValue: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE
+        };
+        const chapterCacheBufferPickerProps = {
+          id: constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER,
+          title: "Chapter Page Cache Buffer",
+          description: "Reuses recently fetched chapter page arrays in memory to avoid duplicate requests.",
+          type: PreferenceType.SELECT,
+          options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
+          currentValue: prefs.chapterCacheBuffer,
+          defaultValue: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
+        };
+        return {
+          sections: [
+            {
+              header: "Reader & Connection Settings",
+              footer: "Controls the HTTP header fingerprint sent to WeebCentral and configures in-memory chapter page buffering.",
+              views: [
+                (0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps),
+                (0, toolchain_1.UIPicker)(chapterCacheBufferPickerProps)
+              ]
+            },
+            {
+              header: "Content & Maturity Filtering",
+              footer: "Control adult/mature visibility and blacklist specific tags across browse feeds and search results.",
+              views: [
+                (0, toolchain_1.UIToggle)({
+                  id: constants_js_1.PREF_KEYS.SHOW_ADULT,
+                  title: "Show Adult / Mature Series",
+                  currentValue: prefs.showAdult,
+                  defaultValue: false
+                }),
+                (0, toolchain_1.UISelect)({
+                  id: constants_js_1.PREF_KEYS.EXCLUDED_TAGS,
+                  title: "Excluded Tags & Genres",
+                  options: UI_TAG_OPTIONS,
+                  exclude: false,
+                  currentValue: { include: prefs.excludedTags, exclude: [] },
+                  defaultValue: { include: [], exclude: [] }
+                })
+              ]
+            },
+            {
+              header: "Format Preferences",
+              footer: "Choose which series formats to display across home shelves, feeds, and search results.",
+              views: [
+                (0, toolchain_1.UISelect)({
+                  id: constants_js_1.PREF_KEYS.ENABLED_FORMATS,
+                  title: "Enabled Formats",
+                  options: UI_FORMAT_PREFERENCE_OPTIONS,
+                  exclude: false,
+                  currentValue: {
+                    include: prefs.enabledFormats,
+                    exclude: []
+                  },
+                  defaultValue: {
+                    include: [...constants_js_1.DEFAULT_ENABLED_FORMATS],
+                    exclude: []
+                  }
+                })
+              ]
+            }
+          ]
+        };
+      }
+      async function updateUserPreferences(data) {
+        var _a, _b, _c;
+        if (!isRecord(data)) {
+          return;
+        }
+        const current = isHydrated ? memoryPreferences : await getUserPreferences();
+        invalidatePreferencesCache();
+        let { connectionBrowsingMode, chapterCacheBuffer, enabledFormats, showAdult, excludedTags } = current;
+        if (!enabledFormats || enabledFormats.length === 0) {
+          enabledFormats = [...constants_js_1.DEFAULT_ENABLED_FORMATS];
+        }
+        const storeAvailable = hasObjectStore();
+        const writeTasks = [];
+        const rawBrowsingMode = (_a = data[constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE]) != null ? _a : data["weebcentral_pref_connection_browsing_mode"];
+        if (typeof rawBrowsingMode === "string") {
+          connectionBrowsingMode = (0, constants_js_1.normalizeConnectionBrowsingMode)(rawBrowsingMode);
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE, connectionBrowsingMode).catch(() => {
+            }));
+          }
+        }
+        const rawChapterCacheBuffer = (_b = data[constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER]) != null ? _b : data["weebcentral_pref_chapter_cache_buffer"];
+        if (typeof rawChapterCacheBuffer === "string") {
+          chapterCacheBuffer = (0, constants_js_1.normalizeChapterCacheBuffer)(rawChapterCacheBuffer);
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER, chapterCacheBuffer).catch(() => {
+            }));
+          }
+        }
+        const rawShowAdult = data[constants_js_1.PREF_KEYS.SHOW_ADULT];
+        if (typeof rawShowAdult === "boolean") {
+          showAdult = rawShowAdult;
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.SHOW_ADULT, showAdult).catch(() => {
+            }));
+          }
+        }
+        const rawExcludedTags = data[constants_js_1.PREF_KEYS.EXCLUDED_TAGS];
+        if (rawExcludedTags !== void 0 && rawExcludedTags !== null) {
+          excludedTags = parseStringList(rawExcludedTags);
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.EXCLUDED_TAGS, excludedTags).catch(() => {
+            }));
+          }
+        }
+        const rawEnabledFormats = (_c = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _c : data["weebcentral_pref_formats"];
+        if (rawEnabledFormats !== void 0 && rawEnabledFormats !== null) {
+          const parsedFormats = normalizeFormatsList(rawEnabledFormats);
+          enabledFormats = parsedFormats.length > 0 ? parsedFormats : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
+          if (storeAvailable) {
+            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.ENABLED_FORMATS, enabledFormats).catch(() => {
+            }));
+          }
+        }
+        memoryPreferences = {
+          connectionBrowsingMode,
+          chapterCacheBuffer,
+          enabledFormats,
+          showAdult,
+          excludedTags
+        };
+        isHydrated = true;
+        if (writeTasks.length > 0) {
+          await Promise.all(writeTasks);
+        }
+      }
+    }
+  });
+
+  // __temp__/sources/org.weebcentral/api.js
+  var require_api = __commonJS({
+    "__temp__/sources/org.weebcentral/api.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        var desc = Object.getOwnPropertyDescriptor(m, k);
+        if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+          desc = { enumerable: true, get: function() {
+            return m[k];
+          } };
+        }
+        Object.defineProperty(o, k2, desc);
+      }) : (function(o, m, k, k2) {
+        if (k2 === void 0) k2 = k;
+        o[k2] = m[k];
+      }));
+      var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+        Object.defineProperty(o, "default", { enumerable: true, value: v });
+      }) : function(o, v) {
+        o["default"] = v;
+      });
+      var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
+        var ownKeys = function(o) {
+          ownKeys = Object.getOwnPropertyNames || function(o2) {
+            var ar = [];
+            for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+            return ar;
+          };
+          return ownKeys(o);
+        };
+        return function(mod) {
+          if (mod && mod.__esModule) return mod;
+          var result = {};
+          if (mod != null) {
+            for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+          }
+          __setModuleDefault(result, mod);
+          return result;
+        };
+      })();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WeebCentralApiClient = void 0;
+      exports.compileFilterContext = compileFilterContext;
+      exports.isSeriesAllowedWithContext = isSeriesAllowedWithContext;
+      exports.safeEncodeUrl = safeEncodeUrl;
+      exports.resolveImageUrl = resolveImageUrl;
+      exports.extractSeriesId = extractSeriesId;
+      exports.extractChapterId = extractChapterId;
+      exports.mapContentStatus = mapContentStatus;
+      exports.mapContentType = mapContentType;
+      exports.mapReadingMode = mapReadingMode;
+      exports.mapSummaryToItem = mapSummaryToItem;
+      exports.parseSearchResultsHtml = parseSearchResultsHtml;
+      exports.parseUpdatesHtml = parseUpdatesHtml;
+      exports.parseSeriesDetailHtml = parseSeriesDetailHtml;
+      exports.parseChapterListHtml = parseChapterListHtml;
+      exports.parseChapterPagesHtml = parseChapterPagesHtml;
+      exports.buildSearchDataUrl = buildSearchDataUrl;
+      var toolchain_1 = require_dist();
+      var cheerio = __importStar(require_cheerio());
+      var constants_js_1 = require_constants();
+      var preferences_js_1 = require_preferences();
+      var DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
+      var SERIES_CACHE_TTL_MS = 1e4;
+      var SERIES_CACHE_MAX_ENTRIES = 10;
+      var PAGE_CACHE_MAX_ENTRIES = 32;
+      var TAG_LOOKUP = new Map(constants_js_1.WEEBCENTRAL_TAGS.map((t) => [t.id.toLowerCase(), t.title]));
+      var filterContextCacheStandard = /* @__PURE__ */ new WeakMap();
+      var filterContextCacheAdultOverride = /* @__PURE__ */ new WeakMap();
+      function buildExcludedTagSet(rawTags) {
+        const set = /* @__PURE__ */ new Set();
+        if (!Array.isArray(rawTags) || rawTags.length === 0) {
+          return set;
+        }
+        for (let i = 0, len = rawTags.length; i < len; i++) {
+          const raw = rawTags[i];
+          if (raw === void 0 || raw === null)
+            continue;
+          const trimmed = String(raw).trim();
+          if (!trimmed)
+            continue;
+          set.add(trimmed.toLowerCase());
+          const canonical = TAG_LOOKUP.get(trimmed.toLowerCase());
+          if (canonical) {
+            set.add(canonical.toLowerCase());
+          }
+        }
+        return set;
+      }
+      function compileFilterContext(prefs, allowAdultOverride = false) {
+        const cache = allowAdultOverride ? filterContextCacheAdultOverride : filterContextCacheStandard;
+        const existing = cache.get(prefs);
+        if (existing) {
+          return existing;
+        }
+        const excludedTagSet = buildExcludedTagSet(prefs.excludedTags);
+        const rawFormats = Array.isArray(prefs.enabledFormats) && prefs.enabledFormats.length > 0 ? prefs.enabledFormats : constants_js_1.DEFAULT_ENABLED_FORMATS;
+        const allowedFormatsSet = /* @__PURE__ */ new Set();
+        for (let i = 0, len = rawFormats.length; i < len; i++) {
+          const rawFmt = rawFormats[i];
+          const canonical = rawFmt ? (0, preferences_js_1.normalizeFormatToken)(rawFmt) : null;
+          if (canonical) {
+            allowedFormatsSet.add(canonical);
+          }
+        }
+        const compiled = {
+          allowedFormatsSet,
+          excludedTagSet,
+          showAdult: allowAdultOverride ? true : Boolean(prefs.showAdult)
+        };
+        cache.set(prefs, compiled);
+        return compiled;
+      }
+      function isSeriesAllowedWithContext(series, ctx, explicitFormatSet) {
+        if (!ctx.showAdult) {
+          if (series.isAdult === true) {
+            return false;
+          }
+          if (Array.isArray(series.tags)) {
+            for (let i = 0, len = series.tags.length; i < len; i++) {
+              const tag = series.tags[i];
+              if (tag && constants_js_1.ADULT_TAGS_SET.has(tag.trim().toLowerCase())) {
+                return false;
+              }
+            }
+          }
+        }
+        if (ctx.excludedTagSet.size > 0 && Array.isArray(series.tags)) {
+          for (let i = 0, len = series.tags.length; i < len; i++) {
+            const tag = series.tags[i];
+            if (tag && ctx.excludedTagSet.has(tag.trim().toLowerCase())) {
+              return false;
+            }
+          }
+        }
+        const formatSet = explicitFormatSet != null ? explicitFormatSet : ctx.allowedFormatsSet;
+        if (formatSet.size > 0 && series.type) {
+          const canonical = (0, preferences_js_1.normalizeFormatToken)(series.type);
+          if (canonical && !formatSet.has(canonical)) {
+            return false;
+          }
+        }
+        return true;
+      }
+      var CHALLENGE_BODY_MARKERS = [
+        "cf-browser-verification",
+        "/cdn-cgi/challenge-platform/",
+        "Just a moment...",
+        "Attention Required! | Cloudflare"
+      ];
+      function hasChallengeMarkers(body) {
+        return typeof body === "string" && CHALLENGE_BODY_MARKERS.some((marker) => body.includes(marker));
+      }
+      function getHeader(headers, name) {
+        var _a;
+        if (!headers)
+          return "";
+        for (const key of Object.keys(headers)) {
+          if (key.toLowerCase() === name)
+            return String((_a = headers[key]) != null ? _a : "");
+        }
+        return "";
+      }
+      function isCloudflareBlocked(response) {
+        if (response.status !== 403 && response.status !== 503 && response.status !== 429) {
+          return false;
+        }
+        if (getHeader(response.headers, "cf-mitigated").toLowerCase().includes("challenge")) {
+          return true;
+        }
+        return (response.status === 403 || response.status === 503) && hasChallengeMarkers(response.data);
+      }
+      var CLOUDFLARE_HTTP_STATUS_REGEX = /\b(?:http|status(?:\s+code)?)\s*[:=]?\s*(?:403|503)\b/i;
+      function isCloudflareErrorMessage(message) {
+        const lower = message.toLowerCase();
+        return lower.includes("cloudflare") || lower.includes("cf-mitigated") || hasChallengeMarkers(message) || CLOUDFLARE_HTTP_STATUS_REGEX.test(message);
+      }
+      var PERCENT_ESCAPE_TOKEN_REGEX = /(%[0-9A-Fa-f]{2})/g;
+      var CONTROL_CHAR_REGEX = /[\u0000-\u001f\u007f]/;
+      var EXPLICIT_SCHEME_REGEX = /^[a-z][a-z0-9+.-]*:/i;
+      function encodeUnescapedSegment(segment) {
+        var _a;
+        if (!segment)
+          return "";
+        const barePercentParts = segment.split("%");
+        for (let i = 0; i < barePercentParts.length; i++) {
+          barePercentParts[i] = encodeURI((_a = barePercentParts[i]) != null ? _a : "").replace(/\[/g, "%5B").replace(/\]/g, "%5D");
+        }
+        return barePercentParts.join("%25");
+      }
+      function safeEncodeUrl(url) {
+        var _a;
+        const tokens = url.split(PERCENT_ESCAPE_TOKEN_REGEX);
+        let encoded = "";
+        for (let i = 0; i < tokens.length; i++) {
+          const token = (_a = tokens[i]) != null ? _a : "";
+          if (!token)
+            continue;
+          encoded += i % 2 === 1 ? token : encodeUnescapedSegment(token);
+        }
+        return encoded;
+      }
+      function hasValidHttpsHost(url) {
+        const authorityMatch = /^https:\/\/([^/?#\s]+)(?:[/?#]|$)/i.exec(url);
+        const authority = authorityMatch == null ? void 0 : authorityMatch[1];
+        if (!authority || authority.includes("@")) {
+          return false;
+        }
+        const host = authority.replace(/:\d+$/, "");
+        if (!host) {
+          return false;
+        }
+        return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host) || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host);
+      }
+      function resolveImageUrl(rawImage, fallback = constants_js_1.FALLBACK_COVER_URL) {
+        if (!rawImage || typeof rawImage !== "string") {
+          return fallback;
+        }
+        let value = rawImage.trim();
+        if (!value || CONTROL_CHAR_REGEX.test(value)) {
+          return fallback;
+        }
+        const lower = value.toLowerCase();
+        if (lower.startsWith("data:") || lower.startsWith("javascript:") || lower.startsWith("blob:")) {
+          return fallback;
+        }
+        if (/^https?:/i.test(value)) {
+          value = value.replace(/^https?:\/\/https?:\/\//i, "https://").replace(/^(https?):\/{3,}/i, "$1://").replace(/^(https?):\/(?!\/)/i, "$1://");
+        } else if (value.startsWith("//")) {
+          value = `https:${value}`;
+        } else if (EXPLICIT_SCHEME_REGEX.test(value)) {
+          return fallback;
+        }
+        if (/^https?:\/\//i.test(value)) {
+          const absolute = value.replace(/^https?:\/\//i, "https://");
+          if (!hasValidHttpsHost(absolute)) {
+            return fallback;
+          }
+          return safeEncodeUrl(absolute);
+        }
+        const cleanRelative = value.replace(/^\/+/, "");
+        if (!cleanRelative || EXPLICIT_SCHEME_REGEX.test(cleanRelative)) {
+          return fallback;
+        }
+        return safeEncodeUrl(`${constants_js_1.BASE_URL}/${cleanRelative}`);
+      }
+      function extractSeriesId(idOrUrl) {
+        var _a;
+        const trimmed = (idOrUrl != null ? idOrUrl : "").trim();
+        if (!trimmed) {
+          throw new Error("Series identifier cannot be empty.");
+        }
+        const seriesMatch = constants_js_1.SERIES_URL_REGEX.exec(trimmed);
+        if (seriesMatch == null ? void 0 : seriesMatch[1]) {
+          return decodeURIComponent(seriesMatch[1]).trim();
+        }
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+          const withoutProtocol = trimmed.replace(/^https?:\/\/[^/]+/i, "");
+          const pathname = ((_a = withoutProtocol.split(/[?#]/)[0]) != null ? _a : "").trim();
+          const parts = pathname.split("/").filter((segment) => segment.length > 0);
+          const seriesIdx = parts.findIndex((segment) => segment.toLowerCase() === "series");
+          if (seriesIdx !== -1 && parts[seriesIdx + 1]) {
+            return decodeURIComponent(parts[seriesIdx + 1]).trim();
+          }
+          const lastSegment = parts[parts.length - 1];
+          if (lastSegment) {
+            return decodeURIComponent(lastSegment).trim();
+          }
+        }
+        return trimmed.replace(/^\/+|\/+$/g, "").replace(/^series\//i, "").split("/")[0].trim();
+      }
+      function extractChapterId(idOrUrl) {
+        var _a;
+        const trimmed = (idOrUrl != null ? idOrUrl : "").trim();
+        if (!trimmed) {
+          throw new Error("Chapter identifier cannot be empty.");
+        }
+        const chapterMatch = constants_js_1.CHAPTER_URL_REGEX.exec(trimmed);
+        if (chapterMatch == null ? void 0 : chapterMatch[1]) {
+          return decodeURIComponent(chapterMatch[1]).trim();
+        }
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+          const withoutProtocol = trimmed.replace(/^https?:\/\/[^/]+/i, "");
+          const pathname = ((_a = withoutProtocol.split(/[?#]/)[0]) != null ? _a : "").trim();
+          const parts = pathname.split("/").filter((segment) => segment.length > 0);
+          const chIdx = parts.findIndex((segment) => segment.toLowerCase() === "chapters");
+          if (chIdx !== -1 && parts[chIdx + 1]) {
+            return decodeURIComponent(parts[chIdx + 1]).trim();
+          }
+          const lastSegment = parts[parts.length - 1];
+          if (lastSegment) {
+            return decodeURIComponent(lastSegment).trim();
+          }
+        }
+        return trimmed.replace(/^\/+|\/+$/g, "").replace(/^chapters\//i, "").split("/")[0].trim();
+      }
+      function extractSeriesRefFromHref(href) {
+        var _a;
+        if (!href)
+          return null;
+        const clean = (_a = href.split(/[?#]/)[0]) != null ? _a : "";
+        const match = /\/series\/([^/]+)(?:\/([^/]+))?/i.exec(clean);
+        if (!(match == null ? void 0 : match[1]))
+          return null;
+        const id = decodeURIComponent(match[1]).trim();
+        const slug = match[2] ? decodeURIComponent(match[2]).trim() : void 0;
+        return id ? { id, slug } : null;
+      }
+      function mapContentStatus(status) {
+        switch (status == null ? void 0 : status.trim().toLowerCase()) {
+          case "ongoing":
+            return toolchain_1.ContentStatus.ONGOING;
+          case "complete":
+          case "completed":
+            return toolchain_1.ContentStatus.COMPLETED;
+          case "hiatus":
+            return toolchain_1.ContentStatus.HIATUS;
+          case "canceled":
+          case "cancelled":
+            return toolchain_1.ContentStatus.CANCELLED;
+          default:
+            return toolchain_1.ContentStatus.UNKNOWN;
+        }
+      }
+      function mapContentType(type) {
+        const canonical = type ? (0, preferences_js_1.normalizeFormatToken)(type) : null;
+        switch (canonical) {
+          case "Manhwa":
+            return toolchain_1.ContentType.MANHWA;
+          case "Manhua":
+            return toolchain_1.ContentType.MANHUA;
+          case "OEL":
+            return toolchain_1.ContentType.COMIC;
+          case "Manga":
+          default:
+            return toolchain_1.ContentType.MANGA;
+        }
+      }
+      function mapReadingMode(type) {
+        const canonical = type ? (0, preferences_js_1.normalizeFormatToken)(type) : null;
+        if (canonical === "Manhwa" || canonical === "Manhua") {
+          return toolchain_1.ReadingMode.VERTICAL;
+        }
+        return toolchain_1.ReadingMode.PAGED_MANGA;
+      }
+      function mapSeriesRating(summary) {
+        var _a;
+        if (summary.isAdult) {
+          return toolchain_1.ContentRating.MATURE;
+        }
+        if (Array.isArray(summary.tags)) {
+          for (let i = 0, len = summary.tags.length; i < len; i++) {
+            const tag = (_a = summary.tags[i]) == null ? void 0 : _a.trim().toLowerCase();
+            if (!tag)
+              continue;
+            if (tag === "adult" || tag === "hentai" || tag === "smut" || tag === "mature" || tag === "doujinshi" || tag === "lolicon" || tag === "shotacon") {
+              return toolchain_1.ContentRating.MATURE;
+            }
+            if (tag === "ecchi") {
+              return toolchain_1.ContentRating.SUGGESTIVE;
+            }
+          }
+        }
+        return toolchain_1.ContentRating.EVERYONE;
+      }
+      function mapSummaryToItem(series) {
+        const cleanId = extractSeriesId(series.id);
+        const title = (series.title || "Untitled Series").trim() || "Untitled Series";
+        const coverImage = resolveImageUrl(series.coverImage, constants_js_1.FALLBACK_COVER_URL);
+        const canonicalType = series.type ? (0, preferences_js_1.normalizeFormatToken)(series.type) : null;
+        let subtitle;
+        if (series.latestChapter) {
+          subtitle = series.latestChapter;
+        } else if (canonicalType && series.status) {
+          subtitle = `${canonicalType} \u2022 ${series.status}`;
+        } else if (canonicalType || series.status) {
+          subtitle = canonicalType || series.status || void 0;
+        }
+        return {
+          id: cleanId,
+          title,
+          ...subtitle ? { subtitle } : {},
+          coverImage,
+          webUrl: series.slug ? `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(cleanId)}/${encodeURIComponent(series.slug)}` : `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(cleanId)}`,
+          rating: mapSeriesRating(series)
+        };
+      }
+      function isIgnorableAssetUrl(url) {
+        const lower = url.toLowerCase();
+        return lower.includes("/static/images/") || lower.includes("brand.png") || lower.includes("favicon") || lower.includes("avatar") || lower.includes("spinner") || lower.includes("loading") || lower.includes("placeholder") || lower.startsWith("data:");
+      }
+      function extractImageCandidate($, container) {
+        var _a, _b;
+        let candidate = "";
+        const sources = container.find("picture source");
+        for (let i = 0; i < sources.length; i++) {
+          const srcset = $(sources[i]).attr("srcset");
+          if (srcset) {
+            const firstUrl = (_b = (_a = srcset.split(",")[0]) == null ? void 0 : _a.trim().split(/\s+/)[0]) == null ? void 0 : _b.trim();
+            if (firstUrl && !isIgnorableAssetUrl(firstUrl)) {
+              candidate = firstUrl;
+              break;
+            }
+          }
+        }
+        if (!candidate) {
+          const imgs = container.find("img");
+          for (let i = 0; i < imgs.length; i++) {
+            const img = $(imgs[i]);
+            const raw = img.attr("data-src") || img.attr("data-original") || img.attr("src") || "";
+            if (raw && !isIgnorableAssetUrl(raw)) {
+              candidate = raw;
+              break;
+            }
+          }
+        }
+        return resolveImageUrl(candidate, constants_js_1.FALLBACK_COVER_URL);
+      }
+      function cleanWhitespace(text) {
+        return text.replace(/\s+/g, " ").trim();
+      }
+      function extractFormatFromText(text) {
+        const lower = text.trim().toLowerCase();
+        if (lower === "manga")
+          return "Manga";
+        if (lower === "manhwa" || lower === "manwha" || lower === "webtoon") {
+          return "Manhwa";
+        }
+        if (lower === "manhua")
+          return "Manhua";
+        if (lower === "oel")
+          return "OEL";
+        return void 0;
+      }
+      function extractStatusFromText(text) {
+        const lower = text.trim().toLowerCase();
+        if (lower === "ongoing")
+          return "Ongoing";
+        if (lower === "complete" || lower === "completed")
+          return "Complete";
+        if (lower === "hiatus")
+          return "Hiatus";
+        if (lower === "canceled" || lower === "cancelled")
+          return "Canceled";
+        return void 0;
+      }
+      function parseSearchResultsHtml(html, limit = constants_js_1.DEFAULT_PAGE_SIZE) {
+        const $ = cheerio.load(html);
+        const items = [];
+        const seenIds = /* @__PURE__ */ new Set();
+        const articles = $("article");
+        for (let i = 0; i < articles.length; i++) {
+          const article = $(articles[i]);
+          const links = article.find('a[href*="/series/"]');
+          if (links.length === 0)
+            continue;
+          let seriesRef = null;
+          let title = "";
+          for (let j = 0; j < links.length; j++) {
+            const link = $(links[j]);
+            const href = link.attr("href") || "";
+            const ref = extractSeriesRefFromHref(href);
+            if (ref && !seriesRef) {
+              seriesRef = ref;
+            }
+            const ellipsisText = cleanWhitespace(link.find(".text-ellipsis, .line-clamp-1, .font-semibold").first().text());
+            if (ellipsisText && !title) {
+              title = ellipsisText;
+            } else if (!title) {
+              const directText = cleanWhitespace(link.text());
+              if (directText && directText.length > 1 && directText.toLowerCase() !== "bookmark") {
+                title = directText;
+              }
+            }
+          }
+          if (!seriesRef || seenIds.has(seriesRef.id))
+            continue;
+          if (!title) {
+            const heading = cleanWhitespace(article.find(".text-ellipsis, .line-clamp-1, .font-semibold, h2, h3").first().text());
+            if (heading) {
+              title = heading;
+            }
+          }
+          if (!title) {
+            const imgAlt = cleanWhitespace(article.find("img").first().attr("alt") || "");
+            if (imgAlt) {
+              title = imgAlt.replace(/\s+cover$/i, "").trim();
+            }
+          }
+          if (!title) {
+            title = seriesRef.slug ? seriesRef.slug.replace(/-/g, " ") : "Untitled Series";
+          }
+          const coverImage = extractImageCandidate($, article);
+          let type;
+          let status;
+          let year;
+          const tags = [];
+          let isAdult = false;
+          const metaTokens = article.find("span, div, a");
+          for (let k = 0; k < metaTokens.length; k++) {
+            const el = $(metaTokens[k]);
+            const href = el.attr("href") || "";
+            const rawText = cleanWhitespace(el.text());
+            if (!rawText || rawText.length > 48)
+              continue;
+            if (href.includes("included_tag=")) {
+              tags.push(rawText);
+              if (constants_js_1.ADULT_TAGS_SET.has(rawText.toLowerCase())) {
+                isAdult = true;
+              }
+              continue;
+            }
+            if (!type) {
+              const fmt = extractFormatFromText(rawText);
+              if (fmt) {
+                type = fmt;
+                continue;
+              }
+            }
+            if (!status) {
+              const st = extractStatusFromText(rawText);
+              if (st) {
+                status = st;
+                continue;
+              }
+            }
+            if (!year && /^(?:19|20)\d{2}$/.test(rawText)) {
+              year = Number(rawText);
+              continue;
+            }
+            if (rawText === "18+" || rawText.toLowerCase() === "adult") {
+              isAdult = true;
+            }
+          }
+          seenIds.add(seriesRef.id);
+          items.push({
+            id: seriesRef.id,
+            slug: seriesRef.slug,
+            url: `${constants_js_1.SERIES_BASE_URL}/${seriesRef.id}`,
+            title,
+            coverImage,
+            type,
+            status,
+            year,
+            tags: tags.length > 0 ? tags : void 0,
+            isAdult
+          });
+        }
+        const nextBtn = $('button[hx-get*="offset="], a[hx-get*="offset="], button:contains("View More")');
+        const hasNextPage = nextBtn.length > 0 || items.length >= limit;
+        return { items, hasNextPage };
+      }
+      function parseUpdatesHtml(html) {
+        const $ = cheerio.load(html);
+        const items = [];
+        const seenIds = /* @__PURE__ */ new Set();
+        const articles = $("article");
+        for (let i = 0; i < articles.length; i++) {
+          const article = $(articles[i]);
+          const seriesLinks = article.find('a[href*="/series/"]');
+          if (seriesLinks.length === 0)
+            continue;
+          let seriesRef = null;
+          let title = "";
+          for (let j = 0; j < seriesLinks.length; j++) {
+            const link = $(seriesLinks[j]);
+            const ref = extractSeriesRefFromHref(link.attr("href") || "");
+            if (ref && !seriesRef) {
+              seriesRef = ref;
+            }
+            const txt = cleanWhitespace(link.find(".truncate, .font-semibold, .line-clamp-1").first().text() || link.text());
+            if (txt && txt.length > 1 && !title) {
+              title = txt;
+            }
+          }
+          if (!seriesRef || seenIds.has(seriesRef.id))
+            continue;
+          if (!title) {
+            const fallbackText = cleanWhitespace(article.find(".truncate, .font-semibold, .line-clamp-1, div.text-lg, h2, h3").first().text());
+            if (fallbackText) {
+              title = fallbackText;
+            }
+          }
+          if (!title) {
+            const imgAlt = cleanWhitespace(article.find("img").first().attr("alt") || "");
+            if (imgAlt) {
+              title = imgAlt.replace(/\s+cover$/i, "").trim();
+            }
+          }
+          if (!title) {
+            title = seriesRef.slug ? seriesRef.slug.replace(/-/g, " ") : "Untitled Series";
+          }
+          const coverImage = extractImageCandidate($, article);
+          let latestChapter;
+          const chLink = article.find('a[href*="/chapters/"]').first();
+          if (chLink.length > 0) {
+            const chText = cleanWhitespace(chLink.text());
+            if (chText) {
+              latestChapter = chText;
+            }
+          }
+          if (!latestChapter) {
+            const spans = article.find("span, div");
+            for (let s = 0; s < spans.length; s++) {
+              const txt = cleanWhitespace($(spans[s]).text());
+              if (/^(?:chapter|ch\.?|ep\.?|episode)\s*\d+/i.test(txt)) {
+                latestChapter = txt;
+                break;
+              }
+            }
+          }
+          let type;
+          const badges = article.find("span");
+          for (let b = 0; b < badges.length; b++) {
+            const txt = cleanWhitespace($(badges[b]).text());
+            const fmt = extractFormatFromText(txt);
+            if (fmt) {
+              type = fmt;
+              break;
+            }
+          }
+          seenIds.add(seriesRef.id);
+          items.push({
+            id: seriesRef.id,
+            slug: seriesRef.slug,
+            url: `${constants_js_1.SERIES_BASE_URL}/${seriesRef.id}`,
+            title,
+            coverImage,
+            type,
+            latestChapter
+          });
+        }
+        const nextControl = $('a[href*="/latest-updates/"], button[hx-get*="/latest-updates/"], button:contains("View More")');
+        const hasNextPage = nextControl.length > 0;
+        return { items, hasNextPage };
+      }
+      function splitCleanList(text) {
+        return text.split(/[,|\n]/).map((part) => cleanWhitespace(part)).filter((part) => part.length > 0);
+      }
+      function parseSeriesDetailHtml(html, seriesId) {
+        var _a, _b, _c;
+        const $ = cheerio.load(html);
+        const cleanId = extractSeriesId(seriesId);
+        let title = cleanWhitespace($("h1").first().text());
+        if (!title) {
+          title = cleanWhitespace($('meta[property="og:title"]').attr("content") || "");
+        }
+        if (!title) {
+          title = cleanWhitespace($("title").first().text()).replace(/\s*\|\s*Weeb Central.*$/i, "");
+        }
+        if (!title) {
+          title = "Untitled Series";
+        }
+        let coverImage = constants_js_1.FALLBACK_COVER_URL;
+        const sectionImgs = $("section img, main img");
+        for (let i = 0; i < sectionImgs.length; i++) {
+          const img = $(sectionImgs[i]);
+          const raw = img.attr("data-src") || img.attr("src") || "";
+          if (raw && !isIgnorableAssetUrl(raw)) {
+            coverImage = resolveImageUrl(raw, constants_js_1.FALLBACK_COVER_URL);
+            break;
+          }
+        }
+        if (coverImage === constants_js_1.FALLBACK_COVER_URL) {
+          const ogImg = $('meta[property="og:image"]').attr("content");
+          if (ogImg && !isIgnorableAssetUrl(ogImg)) {
+            coverImage = resolveImageUrl(ogImg, constants_js_1.FALLBACK_COVER_URL);
+          }
+        }
+        const authors = [];
+        const artists = [];
+        const tags = [];
+        const additionalTitles = [];
+        let type;
+        let status;
+        let year;
+        let synopsis = "";
+        let isOfficial = false;
+        let isAdult = false;
+        let hasAnime = false;
+        const listItems = $("ul li");
+        for (let i = 0; i < listItems.length; i++) {
+          const li = $(listItems[i]);
+          const labelEl = li.find("strong, span.font-semibold").first();
+          const rawLabel = cleanWhitespace(labelEl.text()).toLowerCase();
+          const fullText = cleanWhitespace(li.text());
+          if (!rawLabel && !fullText)
+            continue;
+          const label = rawLabel || ((_a = fullText.split(":")[0]) == null ? void 0 : _a.trim().toLowerCase()) || "";
+          const extractAnchorOrRemainder = () => {
+            const anchors = li.find("a");
+            if (anchors.length > 0) {
+              const vals = [];
+              for (let a = 0; a < anchors.length; a++) {
+                const t = cleanWhitespace($(anchors[a]).text());
+                if (t)
+                  vals.push(t);
+              }
+              if (vals.length > 0)
+                return vals;
+            }
+            const colonIdx = fullText.indexOf(":");
+            const remainder = colonIdx !== -1 ? fullText.slice(colonIdx + 1) : fullText;
+            return splitCleanList(remainder);
+          };
+          if (label.startsWith("author")) {
+            for (const val of extractAnchorOrRemainder()) {
+              if (!authors.includes(val))
+                authors.push(val);
+            }
+          } else if (label.startsWith("artist")) {
+            for (const val of extractAnchorOrRemainder()) {
+              if (!artists.includes(val))
+                artists.push(val);
+            }
+          } else if (label.startsWith("tag") || label.startsWith("genre")) {
+            for (const val of extractAnchorOrRemainder()) {
+              if (!tags.includes(val))
+                tags.push(val);
+              if (constants_js_1.ADULT_TAGS_SET.has(val.toLowerCase())) {
+                isAdult = true;
+              }
+            }
+          } else if (label.startsWith("type")) {
+            const vals = extractAnchorOrRemainder();
+            if (vals[0]) {
+              type = (_b = (0, preferences_js_1.normalizeFormatToken)(vals[0])) != null ? _b : vals[0];
+            }
+          } else if (label.startsWith("status")) {
+            const vals = extractAnchorOrRemainder();
+            if (vals[0]) {
+              status = (_c = extractStatusFromText(vals[0])) != null ? _c : vals[0];
+            }
+          } else if (label.startsWith("released") || label.startsWith("year")) {
+            const m = /\b((?:19|20)\d{2})\b/.exec(fullText);
+            if (m == null ? void 0 : m[1]) {
+              year = Number(m[1]);
+            }
+          } else if (label.includes("official")) {
+            isOfficial = /\b(yes|true)\b/i.test(fullText);
+          } else if (label.includes("adult")) {
+            if (/\b(yes|true)\b/i.test(fullText)) {
+              isAdult = true;
+            }
+          } else if (label.includes("anime")) {
+            hasAnime = /\b(yes|true)\b/i.test(fullText);
+          } else if (label.startsWith("description") || label.startsWith("synopsis")) {
+            const pText = cleanWhitespace(li.find("p").text());
+            if (pText) {
+              synopsis = pText;
+            } else {
+              const colonIdx = fullText.indexOf(":");
+              if (colonIdx !== -1) {
+                synopsis = cleanWhitespace(fullText.slice(colonIdx + 1));
+              }
+            }
+          } else if (label.includes("associated name")) {
+            const subItems = li.find("ul li, span:not(.font-semibold)");
+            if (subItems.length > 0) {
+              for (let s = 0; s < subItems.length; s++) {
+                const alt = cleanWhitespace($(subItems[s]).text());
+                if (alt && alt.toLowerCase() !== title.toLowerCase() && !alt.toLowerCase().startsWith("associated name") && !additionalTitles.includes(alt)) {
+                  additionalTitles.push(alt);
+                }
+              }
+            } else {
+              const colonIdx = fullText.indexOf(":");
+              if (colonIdx !== -1) {
+                for (const alt of splitCleanList(fullText.slice(colonIdx + 1))) {
+                  if (alt.toLowerCase() !== title.toLowerCase() && !additionalTitles.includes(alt)) {
+                    additionalTitles.push(alt);
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (!synopsis) {
+          const descP = cleanWhitespace($("section p.whitespace-pre-line, section p").first().text());
+          if (descP && descP.length > 15) {
+            synopsis = descP;
+          } else {
+            const metaDesc = cleanWhitespace($('meta[name="description"]').attr("content") || "");
+            if (metaDesc) {
+              synopsis = metaDesc;
+            }
+          }
+        }
+        return {
+          id: cleanId,
+          url: `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(cleanId)}`,
+          title,
+          coverImage,
+          type,
+          status,
+          year,
+          tags: tags.length > 0 ? tags : void 0,
+          isAdult,
+          isOfficial,
+          hasAnime,
+          additionalTitles,
+          synopsis: synopsis || DEFAULT_SYNOPSIS_FALLBACK,
+          authors,
+          artists
+        };
+      }
+      function parseChapterNumberAndVolume(title) {
+        let volume;
+        const volMatch = /\bVol(?:ume)?\.?\s*(\d+(?:\.\d+)?)/i.exec(title);
+        if (volMatch == null ? void 0 : volMatch[1]) {
+          const parsedVol = Number(volMatch[1]);
+          if (Number.isFinite(parsedVol) && parsedVol > 0) {
+            volume = parsedVol;
+          }
+        }
+        const chMatch = /\b(?:Ch(?:apter)?|Ep(?:isode)?|S\d+\s*Ep(?:isode)?)\.?\s*#?\s*(\d+(?:\.\d+)?)/i.exec(title);
+        if (chMatch == null ? void 0 : chMatch[1]) {
+          const num = Number(chMatch[1]);
+          if (Number.isFinite(num) && num >= 0) {
+            return { number: num, volume };
+          }
+        }
+        const hashMatch = /#(\d+(?:\.\d+)?)/.exec(title);
+        if (hashMatch == null ? void 0 : hashMatch[1]) {
+          const num = Number(hashMatch[1]);
+          if (Number.isFinite(num) && num >= 0) {
+            return { number: num, volume };
+          }
+        }
+        const stripped = volMatch ? title.replace(volMatch[0], " ") : title;
+        const fallbackMatch = /(\d+(?:\.\d+)?)/.exec(stripped);
+        if (fallbackMatch == null ? void 0 : fallbackMatch[1]) {
+          const num = Number(fallbackMatch[1]);
+          if (Number.isFinite(num) && num >= 0) {
+            return { number: num, volume };
+          }
+        }
+        return { number: -1, volume };
+      }
+      function parseValidDate(raw) {
+        if (!raw || typeof raw !== "string")
+          return void 0;
+        const trimmed = raw.trim();
+        if (!trimmed)
+          return void 0;
+        const ms = Date.parse(trimmed);
+        if (!Number.isFinite(ms) || Number.isNaN(ms) || ms <= 0) {
+          return void 0;
+        }
+        return new Date(ms);
+      }
+      function parseChapterListHtml(html, _seriesId) {
+        const $ = cheerio.load(html);
+        const anchors = $('a[href*="/chapters/"]');
+        const parsed = [];
+        const seenIds = /* @__PURE__ */ new Set();
+        for (let i = 0; i < anchors.length; i++) {
+          const anchor = $(anchors[i]);
+          const href = anchor.attr("href") || "";
+          if (!href)
+            continue;
+          let chapterId;
+          try {
+            chapterId = extractChapterId(href);
+          } catch {
+            continue;
+          }
+          if (!chapterId || seenIds.has(chapterId))
+            continue;
+          seenIds.add(chapterId);
+          let title = "";
+          const candidateSpans = anchor.find("span.grow span, span.grow, span");
+          for (let s = 0; s < candidateSpans.length; s++) {
+            const span = $(candidateSpans[s]);
+            if (span.find("time").length > 0)
+              continue;
+            const text = cleanWhitespace(span.text());
+            if (!text || text.toLowerCase() === "last read" || text.toLowerCase() === "new" || /^\d{4}-\d{2}-\d{2}/.test(text)) {
+              continue;
+            }
+            if (/(?:chapter|ch\.|ep\.|episode|prologue|extra|side|#|\d)/i.test(text)) {
+              title = text;
+              break;
+            }
+            if (!title) {
+              title = text;
+            }
+          }
+          if (!title) {
+            const cloneText = cleanWhitespace(anchor.text());
+            title = cloneText.replace(/\bLast Read\b/gi, "").trim();
+          }
+          if (!title) {
+            title = `Chapter ${parsed.length + 1}`;
+          }
+          const { number, volume } = parseChapterNumberAndVolume(title);
+          let date;
+          const timeInAnchor = anchor.find("time").first();
+          if (timeInAnchor.length > 0) {
+            date = parseValidDate(timeInAnchor.attr("datetime") || timeInAnchor.text());
+          }
+          if (!date) {
+            const parentTime = anchor.parent().find("time").first();
+            if (parentTime.length > 0) {
+              date = parseValidDate(parentTime.attr("datetime") || parentTime.text());
+            }
+          }
+          parsed.push({
+            id: chapterId,
+            url: `${constants_js_1.CHAPTERS_BASE_URL}/${encodeURIComponent(chapterId)}`,
+            title,
+            number,
+            volume,
+            date,
+            index: parsed.length
+          });
+        }
+        return parsed.map((ch, idx) => ({
+          id: ch.id,
+          index: idx,
+          number: ch.number,
+          ...ch.volume !== void 0 ? { volume: ch.volume } : {},
+          title: ch.title,
+          language: "en",
+          webUrl: ch.url,
+          ...ch.date ? { date: ch.date } : {}
+        }));
+      }
+      function parseChapterPagesHtml(html) {
+        const $ = cheerio.load(html);
+        let imgs = $("section img");
+        if (imgs.length === 0) {
+          imgs = $("img");
+        }
+        const urls = [];
+        const seen = /* @__PURE__ */ new Set();
+        for (let i = 0; i < imgs.length; i++) {
+          const img = $(imgs[i]);
+          const raw = img.attr("src") || img.attr("data-src") || img.attr("data-original") || img.attr("data-lazy-src") || "";
+          if (!raw || isIgnorableAssetUrl(raw)) {
+            continue;
+          }
+          const resolved = resolveImageUrl(raw, "");
+          if (!resolved || seen.has(resolved)) {
+            continue;
+          }
+          seen.add(resolved);
+          urls.push(resolved);
+        }
+        if (urls.length === 0) {
+          throw new Error("No valid page images found in chapter HTML.");
+        }
+        return urls;
+      }
+      function buildSearchDataUrl(params, prefs) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+        const limit = Math.max(1, (_a = params.limit) != null ? _a : constants_js_1.DEFAULT_PAGE_SIZE);
+        const page = Math.max(1, (_b = params.page) != null ? _b : 1);
+        const offset = (page - 1) * limit;
+        const parts = [
+          `limit=${encodeURIComponent(String(limit))}`,
+          `offset=${encodeURIComponent(String(offset))}`,
+          `text=${encodeURIComponent((_d = (_c = params.query) == null ? void 0 : _c.trim()) != null ? _d : "")}`,
+          `sort=${encodeURIComponent((_e = params.sortBy) != null ? _e : "Best Match")}`,
+          `order=${encodeURIComponent(params.sortAscending === true ? "Ascending" : "Descending")}`,
+          `official=${encodeURIComponent((_f = params.official) != null ? _f : "Any")}`,
+          `anime=${encodeURIComponent((_g = params.anime) != null ? _g : "Any")}`,
+          `adult=${encodeURIComponent((_h = params.adult) != null ? _h : prefs.showAdult ? "Any" : "False")}`,
+          `display_mode=${encodeURIComponent("Full Display")}`
+        ];
+        if (params.format) {
+          const formats = params.format.split(",");
+          for (let i = 0; i < formats.length; i++) {
+            const fmt = (0, preferences_js_1.normalizeFormatToken)((_i = formats[i]) != null ? _i : "");
+            if (fmt) {
+              parts.push(`included_type=${encodeURIComponent(fmt)}`);
+            }
+          }
+        } else if (Array.isArray(prefs.enabledFormats) && prefs.enabledFormats.length > 0 && prefs.enabledFormats.length < 4) {
+          for (let i = 0; i < prefs.enabledFormats.length; i++) {
+            const fmt = (0, preferences_js_1.normalizeFormatToken)((_j = prefs.enabledFormats[i]) != null ? _j : "");
+            if (fmt) {
+              parts.push(`included_type=${encodeURIComponent(fmt)}`);
+            }
+          }
+        }
+        if (params.status && params.status !== "all") {
+          parts.push(`included_status=${encodeURIComponent(params.status)}`);
+        }
+        const includedSet = new Set((_l = (_k = params.tags) == null ? void 0 : _k.include) != null ? _l : []);
+        for (const tag of includedSet) {
+          parts.push(`included_tag=${encodeURIComponent(tag)}`);
+        }
+        const excludedSet = new Set((_m = prefs.excludedTags) != null ? _m : []);
+        if ((_n = params.tags) == null ? void 0 : _n.exclude) {
+          for (let i = 0; i < params.tags.exclude.length; i++) {
+            const t = params.tags.exclude[i];
+            if (t)
+              excludedSet.add(t);
+          }
+        }
+        for (const inc of includedSet) {
+          excludedSet.delete(inc);
+        }
+        for (const tag of excludedSet) {
+          parts.push(`excluded_tag=${encodeURIComponent(tag)}`);
+        }
+        return `${constants_js_1.SEARCH_DATA_ENDPOINT}?${parts.join("&")}`;
+      }
+      function settle(promise) {
+        return promise.then((value) => ({ value }), (error) => {
+          if (error instanceof CloudflareError)
+            throw error;
+          return { error };
+        });
+      }
+      function cloneChapterPages(pages) {
+        const cloned = new Array(pages.length);
+        for (let i = 0, len = pages.length; i < len; i++) {
+          const page = pages[i];
+          cloned[i] = {
+            ...page,
+            ...page.context ? { context: { ...page.context } } : {}
+          };
+        }
+        return cloned;
+      }
+      var WeebCentralApiClient = class {
+        constructor(client) {
+          __publicField(this, "client");
+          __publicField(this, "seriesCache", /* @__PURE__ */ new Map());
+          __publicField(this, "inflightSeriesRequests", /* @__PURE__ */ new Map());
+          __publicField(this, "pageCache", /* @__PURE__ */ new Map());
+          __publicField(this, "pageCacheGeneration", 0);
+          (0, preferences_js_1.registerPreferencesInvalidationListener)(() => {
+            this.clearChapterPageCache();
+          });
+          if (client) {
+            this.client = client;
+            return;
+          }
+          const builder = new toolchain_1.NetworkClientBuilder().setRateLimit(constants_js_1.RATE_LIMIT_PER_SECOND, 1).setTimeout(2e4).setMaxRetries(2);
+          builder.addRequestInterceptor(async (request) => {
+            var _a;
+            const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
+            request.headers = {
+              ...(0, constants_js_1.getPageHeadersForMode)(mode),
+              ...(_a = request.headers) != null ? _a : {}
+            };
+            return request;
+          });
+          builder.addResponseInterceptor(async (response) => {
+            if (isCloudflareBlocked(response)) {
+              throw new CloudflareError(constants_js_1.CLOUDFLARE_FALLBACK_URL);
+            }
+            return response;
+          });
+          this.client = builder.build();
+        }
+        clearChapterPageCache() {
+          this.pageCacheGeneration += 1;
+          this.pageCache.clear();
+        }
+        async getHtml(url, isHtmx = false) {
+          var _a;
+          const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
+          const headers = (0, constants_js_1.getPageHeadersForMode)(mode);
+          if (isHtmx) {
+            headers["HX-Request"] = "true";
+            headers["HX-Current-URL"] = constants_js_1.REFERER_URL;
+          }
+          let response;
+          try {
+            response = await this.client.get(url, { headers });
+          } catch (error) {
+            if (error instanceof CloudflareError) {
+              throw error;
+            }
+            const attached = (_a = error == null ? void 0 : error.response) != null ? _a : error == null ? void 0 : error.res;
+            const message = error instanceof Error ? error.message : String(error);
+            const isChallenge = attached && typeof attached.status === "number" ? isCloudflareBlocked(attached) : isCloudflareErrorMessage(message);
+            if (isChallenge) {
+              throw new CloudflareError(constants_js_1.CLOUDFLARE_FALLBACK_URL);
+            }
+            throw new Error(`Network request failed for ${url}: ${message}`);
+          }
+          if (isCloudflareBlocked(response)) {
+            throw new CloudflareError(constants_js_1.CLOUDFLARE_FALLBACK_URL);
+          }
+          if (response.status < 200 || response.status >= 300) {
+            throw new Error(`WeebCentral returned HTTP ${response.status} for ${url}`);
+          }
+          if (typeof response.data !== "string" || response.data.trim().length === 0) {
+            throw new Error(`Empty HTML response from ${url}`);
+          }
+          if (hasChallengeMarkers(response.data)) {
+            throw new CloudflareError(constants_js_1.CLOUDFLARE_FALLBACK_URL);
+          }
+          return response.data;
+        }
+        filterAndMapSummaries(summaries, prefs, allowAdultOverride = false, explicitFormatSet) {
+          const ctx = compileFilterContext(prefs, allowAdultOverride);
+          const items = [];
+          for (let i = 0, len = summaries.length; i < len; i++) {
+            const summary = summaries[i];
+            if (!summary)
+              continue;
+            if (isSeriesAllowedWithContext(summary, ctx, explicitFormatSet)) {
+              items.push(mapSummaryToItem(summary));
+            }
+          }
+          return items;
+        }
+        async fetchHotUpdates(page = 1, preloadedPrefs) {
+          const prefs = preloadedPrefs != null ? preloadedPrefs : await (0, preferences_js_1.getUserPreferences)();
+          if (page > 1) {
+            return this.fetchExplore({
+              mode: "popular",
+              sortBy: "Popularity",
+              sortAscending: false,
+              page
+            }, prefs);
+          }
+          const html = await this.getHtml(constants_js_1.HOT_UPDATES_ENDPOINT, false);
+          const parsed = parseUpdatesHtml(html);
+          const items = this.filterAndMapSummaries(parsed.items, prefs);
+          return {
+            items,
+            isLastPage: !parsed.hasNextPage
+          };
+        }
+        async fetchLatestUpdates(page = 1, preloadedPrefs) {
+          const prefs = preloadedPrefs != null ? preloadedPrefs : await (0, preferences_js_1.getUserPreferences)();
+          const url = page > 1 ? `${constants_js_1.LATEST_UPDATES_ENDPOINT}/${page}` : constants_js_1.LATEST_UPDATES_ENDPOINT;
+          const html = await this.getHtml(url, page > 1);
+          const parsed = parseUpdatesHtml(html);
+          if (parsed.items.length === 0 && page === 1) {
+            return this.fetchExplore({
+              mode: "latest_updates",
+              sortBy: "Latest Updates",
+              sortAscending: false,
+              page
+            }, prefs);
+          }
+          const items = this.filterAndMapSummaries(parsed.items, prefs);
+          return {
+            items,
+            isLastPage: parsed.items.length === 0 && !parsed.hasNextPage
+          };
+        }
+        async fetchExplore(params = {}, preloadedPrefs) {
+          var _a, _b;
+          const prefs = preloadedPrefs != null ? preloadedPrefs : await (0, preferences_js_1.getUserPreferences)();
+          const page = Math.max(1, (_a = params.page) != null ? _a : 1);
+          const limit = Math.max(1, (_b = params.limit) != null ? _b : constants_js_1.DEFAULT_PAGE_SIZE);
+          if (params.mode === "hot_updates" && !params.query && !params.format && !params.status && !params.tags) {
+            return this.fetchHotUpdates(page, prefs);
+          }
+          if (params.mode === "latest_updates" && !params.query && !params.format && !params.status && !params.tags) {
+            return this.fetchLatestUpdates(page, prefs);
+          }
+          const url = buildSearchDataUrl(params, prefs);
+          const html = await this.getHtml(url, true);
+          const parsed = parseSearchResultsHtml(html, limit);
+          const adultOverride = params.adult === "True" || params.adult === "Any";
+          let explicitFormatSet = null;
+          if (params.format) {
+            explicitFormatSet = /* @__PURE__ */ new Set();
+            for (const token of params.format.split(",")) {
+              const canonical = (0, preferences_js_1.normalizeFormatToken)(token);
+              if (canonical)
+                explicitFormatSet.add(canonical);
+            }
+            if (explicitFormatSet.size === 0)
+              explicitFormatSet = null;
+          }
+          const items = this.filterAndMapSummaries(parsed.items, prefs, adultOverride, explicitFormatSet);
+          return {
+            items,
+            isLastPage: !parsed.hasNextPage
+          };
+        }
+        async fetchSeriesBundle(idOrUrl) {
+          const seriesId = extractSeriesId(idOrUrl);
+          const cached = this.seriesCache.get(seriesId);
+          if (cached && Date.now() - cached.timestamp < SERIES_CACHE_TTL_MS) {
+            return cached;
+          }
+          const inflight = this.inflightSeriesRequests.get(seriesId);
+          if (inflight) {
+            return inflight;
+          }
+          const requestPromise = (async () => {
+            const seriesUrl = `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(seriesId)}`;
+            const chaptersUrl = `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(seriesId)}/full-chapter-list`;
+            const [detailHtmlRes, chaptersHtmlRes] = await Promise.all([
+              settle(this.getHtml(seriesUrl, false)),
+              settle(this.getHtml(chaptersUrl, true))
+            ]);
+            let detail;
+            let detailError = detailHtmlRes.error;
+            if (detailHtmlRes.value) {
+              detail = parseSeriesDetailHtml(detailHtmlRes.value, seriesId);
+            }
+            let chapters;
+            let chaptersError = chaptersHtmlRes.error;
+            if (chaptersHtmlRes.value) {
+              chapters = parseChapterListHtml(chaptersHtmlRes.value, seriesId);
+            }
+            if ((!chapters || chapters.length === 0) && detailHtmlRes.value) {
+              const inlineChapters = parseChapterListHtml(detailHtmlRes.value, seriesId);
+              if (inlineChapters.length > 0) {
+                chapters = inlineChapters;
+                chaptersError = void 0;
+              }
+            }
+            const bundle = {
+              detail,
+              detailError,
+              chapters,
+              chaptersError,
+              timestamp: Date.now()
+            };
+            if (bundle.detail && bundle.chapters) {
+              if (this.seriesCache.size >= SERIES_CACHE_MAX_ENTRIES) {
+                const oldestKey = this.seriesCache.keys().next().value;
+                if (oldestKey !== void 0) {
+                  this.seriesCache.delete(oldestKey);
+                }
+              }
+              this.seriesCache.set(seriesId, bundle);
+            }
+            return bundle;
+          })();
+          this.inflightSeriesRequests.set(seriesId, requestPromise);
+          try {
+            return await requestPromise;
+          } finally {
+            this.inflightSeriesRequests.delete(seriesId);
+          }
+        }
+        async fetchSeriesDetails(idOrUrl) {
+          var _a, _b, _c;
+          const seriesId = extractSeriesId(idOrUrl);
+          const bundle = await this.fetchSeriesBundle(idOrUrl);
+          const detail = bundle.detail;
+          if (!detail) {
+            throw (_a = bundle.detailError) != null ? _a : new Error(`Series details not found for ID "${seriesId}".`);
+          }
+          const chapters = (_b = bundle.chapters) != null ? _b : [];
+          const credits = [];
+          const seenCredits = /* @__PURE__ */ new Set();
+          for (const author of detail.authors) {
+            const key = `author:${author.toLowerCase()}`;
+            if (!seenCredits.has(key)) {
+              seenCredits.add(key);
+              credits.push({ name: author, role: "Author" });
+            }
+          }
+          for (const artist of detail.artists) {
+            const key = `artist:${artist.toLowerCase()}`;
+            if (!seenCredits.has(key)) {
+              seenCredits.add(key);
+              credits.push({ name: artist, role: "Artist" });
+            }
+          }
+          const genreTags = ((_c = detail.tags) != null ? _c : []).map((tagName) => ({
+            id: tagName,
+            title: tagName,
+            nsfw: constants_js_1.ADULT_TAGS_SET.has(tagName.toLowerCase())
+          }));
+          const properties = [];
+          if (genreTags.length > 0) {
+            properties.push({
+              id: "tags",
+              title: "Tags & Genres",
+              tags: genreTags
+            });
+          }
+          const additionalDetails = {};
+          let hasAdditionalDetails = false;
+          if (detail.type) {
+            additionalDetails["Format"] = detail.type;
+            hasAdditionalDetails = true;
+          }
+          if (detail.status) {
+            additionalDetails["Status"] = detail.status === "Complete" ? "Completed" : detail.status;
+            hasAdditionalDetails = true;
+          }
+          if (detail.year) {
+            additionalDetails["Released"] = String(detail.year);
+            hasAdditionalDetails = true;
+          }
+          if (detail.isOfficial) {
+            additionalDetails["Official Translation"] = "Yes";
+            hasAdditionalDetails = true;
+          }
+          const links = [
+            {
+              title: "View on WeebCentral",
+              url: `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(seriesId)}`
+            }
+          ];
+          const collections = [];
+          if (Array.isArray(detail.recommendations) && detail.recommendations.length > 0) {
+            collections.push({
+              id: "recommendations",
+              title: "Recommended Series",
+              items: detail.recommendations.map(mapSummaryToItem)
+            });
+          }
+          const content = {
+            title: detail.title,
+            coverImage: detail.coverImage,
+            webUrl: `${constants_js_1.SERIES_BASE_URL}/${encodeURIComponent(seriesId)}`,
+            rating: mapSeriesRating(detail),
+            status: mapContentStatus(detail.status),
+            contentType: mapContentType(detail.type),
+            readingMode: mapReadingMode(detail.type),
+            summary: detail.synopsis || DEFAULT_SYNOPSIS_FALLBACK,
+            ...credits.length > 0 ? { credits } : {},
+            ...detail.additionalTitles.length > 0 ? { additionalTitles: detail.additionalTitles } : {},
+            ...hasAdditionalDetails ? { additionalDetails } : {},
+            ...genreTags.length > 0 ? { genres: genreTags } : {},
+            ...properties.length > 0 ? { properties } : {},
+            ...collections.length > 0 ? { collections } : {},
+            links,
+            ...chapters.length > 0 ? { chapters } : {}
+          };
+          return {
+            content,
+            chapters,
+            raw: detail
+          };
+        }
+        async fetchChapters(idOrUrl) {
+          var _a;
+          const seriesId = extractSeriesId(idOrUrl);
+          const bundle = await this.fetchSeriesBundle(idOrUrl);
+          if (!bundle.chapters) {
+            throw (_a = bundle.chaptersError) != null ? _a : new Error(`Failed to retrieve chapters for ID "${seriesId}".`);
+          }
+          return bundle.chapters;
+        }
+        /**
+         * Fetches ordered absolute HTTPS image URLs for a chapter from
+         * `/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip`,
+         * buffering in memory (`Map` keyed by `${contentId}:${chapterId}`) per `chapter_cache_buffer`.
+         */
+        async fetchChapterPages(contentId, chapterId) {
+          const cleanSeriesId = extractSeriesId(contentId);
+          const cleanChapterId = extractChapterId(chapterId);
+          const cacheKey = `${cleanSeriesId}:${cleanChapterId}`;
+          const prefs = await (0, preferences_js_1.getUserPreferences)();
+          const ttlMs = (0, constants_js_1.getChapterCacheBufferMs)(prefs.chapterCacheBuffer);
+          if (ttlMs > 0) {
+            const cached = this.pageCache.get(cacheKey);
+            if (cached && Date.now() - cached.fetchedAt < ttlMs) {
+              return cloneChapterPages(cached.pages);
+            }
+            if (cached) {
+              this.pageCache.delete(cacheKey);
+            }
+          }
+          const requestGeneration = this.pageCacheGeneration;
+          const imagesUrl = `${constants_js_1.CHAPTERS_BASE_URL}/${encodeURIComponent(cleanChapterId)}/images?is_prev=False&current_page=1&reading_style=long_strip`;
+          const html = await this.getHtml(imagesUrl, true);
+          const imageUrls = parseChapterPagesHtml(html);
+          const result = imageUrls.map((url, idx) => ({
+            url,
+            context: {
+              referer: constants_js_1.REFERER_URL,
+              pageNumber: idx + 1
+            }
+          }));
+          const activeTtlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
+          if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
+            if (this.pageCache.has(cacheKey)) {
+              this.pageCache.delete(cacheKey);
+            } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
+              const oldestKey = this.pageCache.keys().next().value;
+              if (oldestKey !== void 0) {
+                this.pageCache.delete(oldestKey);
+              }
+            }
+            this.pageCache.set(cacheKey, {
+              fetchedAt: Date.now(),
+              pages: cloneChapterPages(result)
+            });
+          }
+          return cloneChapterPages(result);
+        }
+        /**
+         * Injects active Connection / Browsing Mode headers and `Referer: https://weebcentral.com/`
+         * into outgoing image requests.
+         */
+        async configureImageRequest(requestOrUrl) {
+          var _a;
+          const mode = await (0, preferences_js_1.getConnectionBrowsingMode)();
+          const modeHeaders = (0, constants_js_1.getImageHeadersForMode)(mode);
+          if (typeof requestOrUrl === "string") {
+            return {
+              url: requestOrUrl,
+              headers: modeHeaders
+            };
+          }
+          return {
+            ...requestOrUrl,
+            url: requestOrUrl.url,
+            headers: {
+              ...(_a = requestOrUrl.headers) != null ? _a : {},
+              ...modeHeaders
+            }
+          };
+        }
+      };
+      exports.WeebCentralApiClient = WeebCentralApiClient;
+    }
+  });
+
+  // __temp__/sources/org.weebcentral/filters.js
+  var require_filters = __commonJS({
+    "__temp__/sources/org.weebcentral/filters.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.FILTER_IDS = exports.FilterType = void 0;
+      exports.createTriStateFilter = createTriStateFilter;
+      exports.getSearchFilters = getSearchFilters;
+      exports.getSortOptions = getSortOptions;
+      exports.mapFiltersToExploreParams = mapFiltersToExploreParams;
+      var toolchain_1 = require_dist();
+      var constants_js_1 = require_constants();
+      var preferences_js_1 = require_preferences();
+      var FilterType;
+      (function(FilterType2) {
+        FilterType2["TRI_STATE"] = "select";
+        FilterType2["SELECT"] = "picker";
+        FilterType2["TOGGLE"] = "toggle";
+        FilterType2["TEXT"] = "text";
+      })(FilterType || (exports.FilterType = FilterType = {}));
+      exports.FILTER_IDS = {
+        TAGS: "tags",
+        FORMAT: "format",
+        STATUS: "status",
+        ADULT: "adult",
+        OFFICIAL: "official"
+      };
+      var ALL_TAG_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_TAGS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var SFW_TAG_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_TAGS.filter((tag) => !tag.nsfw).map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var FORMAT_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_FORMATS.map((fmt) => ({
+        id: fmt.id,
+        title: fmt.title
+      }));
+      var STATUS_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_STATUSES.map((st) => ({
+        id: st.id,
+        title: st.title
+      }));
+      var ADULT_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_ADULT_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var OFFICIAL_FILTER_OPTIONS = constants_js_1.WEEBCENTRAL_OFFICIAL_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var SORT_OPTION_LIST = constants_js_1.WEEBCENTRAL_SORT_OPTIONS.map((opt) => ({
+        id: opt.id,
+        title: opt.title
+      }));
+      var CACHED_SORT_OPTIONS = {
+        options: SORT_OPTION_LIST,
+        disableOrdering: false
+      };
+      function createTriStateFilter(id, title, options, subtitle) {
+        const _type = FilterType.TRI_STATE;
+        void _type;
+        return (0, toolchain_1.SearchFilter)(id, title, (0, toolchain_1.SelectFilter)(options.map((opt) => ({ id: opt.id, title: opt.title })), true), subtitle);
+      }
+      var SHARED_STATIC_FILTERS = [
+        (0, toolchain_1.SearchFilter)(exports.FILTER_IDS.FORMAT, "Format / Type", (0, toolchain_1.PickerFilter)(FORMAT_FILTER_OPTIONS), "Filter by series type (Manga, Manhwa, Manhua, OEL)"),
+        (0, toolchain_1.SearchFilter)(exports.FILTER_IDS.STATUS, "Status", (0, toolchain_1.PickerFilter)(STATUS_FILTER_OPTIONS), "Filter by publication status"),
+        (0, toolchain_1.SearchFilter)(exports.FILTER_IDS.ADULT, "Adult Content", (0, toolchain_1.PickerFilter)(ADULT_FILTER_OPTIONS), "Include, exclude, or restrict to adult content"),
+        (0, toolchain_1.SearchFilter)(exports.FILTER_IDS.OFFICIAL, "Official Translation", (0, toolchain_1.PickerFilter)(OFFICIAL_FILTER_OPTIONS), "Filter by official translation availability")
+      ];
+      var CACHED_SEARCH_FILTERS_SFW = [
+        createTriStateFilter(exports.FILTER_IDS.TAGS, "Tags & Genres", SFW_TAG_FILTER_OPTIONS, "Tap once to Include (+), twice to Exclude (-)"),
+        ...SHARED_STATIC_FILTERS
+      ];
+      var CACHED_SEARCH_FILTERS_ADULT = [
+        createTriStateFilter(exports.FILTER_IDS.TAGS, "Tags & Genres", ALL_TAG_FILTER_OPTIONS, "Tap once to Include (+), twice to Exclude (-)"),
+        ...SHARED_STATIC_FILTERS
+      ];
+      async function getSearchFilters() {
+        const showAdult = await (0, preferences_js_1.getShowAdultPreference)();
+        return showAdult ? CACHED_SEARCH_FILTERS_ADULT : CACHED_SEARCH_FILTERS_SFW;
+      }
+      async function getSortOptions() {
+        return CACHED_SORT_OPTIONS;
+      }
+      function isRecord(value) {
+        return typeof value === "object" && value !== null && !Array.isArray(value);
+      }
+      function normalizeTriState(value) {
+        if (!isRecord(value)) {
+          return void 0;
+        }
+        const include = [];
+        if (Array.isArray(value.include)) {
+          for (let i = 0, len = value.include.length; i < len; i++) {
+            const s = String(value.include[i]).trim();
+            if (s.length > 0) {
+              include.push(s);
+            }
+          }
+        }
+        const exclude = [];
+        if (Array.isArray(value.exclude)) {
+          for (let i = 0, len = value.exclude.length; i < len; i++) {
+            const s = String(value.exclude[i]).trim();
+            if (s.length > 0) {
+              exclude.push(s);
+            }
+          }
+        }
+        if (include.length === 0 && exclude.length === 0) {
+          return void 0;
+        }
+        return { include, exclude };
+      }
+      function normalizeStatusParam(raw) {
+        if (typeof raw !== "string")
+          return void 0;
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.toLowerCase() === "all") {
+          return void 0;
+        }
+        const lower = trimmed.toLowerCase();
+        if (lower === "completed" || lower === "complete") {
+          return "Complete";
+        }
+        if (lower === "cancelled" || lower === "canceled") {
+          return "Canceled";
+        }
+        return trimmed;
+      }
+      function normalizeTriFlag(raw) {
+        if (typeof raw === "boolean") {
+          return raw ? "True" : "False";
+        }
+        if (typeof raw !== "string") {
+          return void 0;
+        }
+        const lower = raw.trim().toLowerCase();
+        if (lower === "true")
+          return "True";
+        if (lower === "false")
+          return "False";
+        if (lower === "any")
+          return "Any";
+        return void 0;
+      }
+      function mapFiltersToExploreParams(filters, sort, query, page = 1) {
+        const params = {
+          query: (query == null ? void 0 : query.trim()) || void 0,
+          page,
+          mode: "explore"
+        };
+        if (sort == null ? void 0 : sort.key) {
+          params.sortBy = sort.key;
+          params.sortAscending = sort.ascending;
+        }
+        if (!isRecord(filters)) {
+          return params;
+        }
+        const tags = normalizeTriState(filters[exports.FILTER_IDS.TAGS]);
+        if (tags) {
+          params.tags = tags;
+        }
+        const format = filters[exports.FILTER_IDS.FORMAT];
+        if (typeof format === "string" && format.length > 0 && format !== "all") {
+          params.format = format;
+        } else if (Array.isArray(format) && format.length > 0) {
+          const joined = format.map((f) => String(f).trim()).filter((f) => f.length > 0 && f !== "all").join(",");
+          if (joined) {
+            params.format = joined;
+          }
+        } else if (isRecord(format) && Array.isArray(format.include)) {
+          const joined = format.include.map((f) => String(f).trim()).filter((f) => f.length > 0 && f !== "all").join(",");
+          if (joined) {
+            params.format = joined;
+          }
+        }
+        const status = normalizeStatusParam(filters[exports.FILTER_IDS.STATUS]);
+        if (status) {
+          params.status = status;
+        }
+        const adult = normalizeTriFlag(filters[exports.FILTER_IDS.ADULT]);
+        if (adult) {
+          params.adult = adult;
+        }
+        const official = normalizeTriFlag(filters[exports.FILTER_IDS.OFFICIAL]);
+        if (official) {
+          params.official = official;
+        }
+        return params;
+      }
+    }
+  });
+
+  // __temp__/sources/org.weebcentral/index.js
+  var require_org = __commonJS({
+    "__temp__/sources/org.weebcentral/index.js"(exports) {
+      "use strict";
+      init_Buffer();
+      init_process();
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.parseUpdatesHtml = exports.parseSeriesDetailHtml = exports.parseSearchResultsHtml = exports.parseChapterPagesHtml = exports.parseChapterListHtml = exports.extractSeriesId = exports.extractChapterId = void 0;
+      var toolchain_1 = require_dist();
+      var api_js_1 = require_api();
+      var constants_js_1 = require_constants();
+      var filters_js_1 = require_filters();
+      var preferences_js_1 = require_preferences();
+      var HOME_SECTION_KEYS = {
+        HOT_UPDATES: "hot_updates",
+        LATEST_UPDATES: "latest_updates",
+        POPULAR: "popular"
+      };
+      var DIRECTORY_FEED_KEYS = {
+        DISCOVER: "discover",
+        HOT_UPDATES: "hot_updates",
+        LATEST_UPDATES: "latest_updates",
+        POPULAR: "popular",
+        RECENTLY_ADDED: "recently_added",
+        SUBSCRIBERS: "subscribers"
+      };
+      var STATIC_CONFIGURATION = Object.freeze({
+        imageReferer: constants_js_1.REFERER_URL,
+        cloudflareResolutionURL: constants_js_1.CLOUDFLARE_FALLBACK_URL,
+        standardHeaders: constants_js_1.STANDARD_HEADERS
+      });
+      var HOT_UPDATES_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.HOT_UPDATES }, "Hot Updates");
+      var LATEST_UPDATES_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.LATEST_UPDATES }, "Latest Updates");
+      var POPULAR_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.POPULAR }, "Popular Series");
+      var STATIC_CUSTOM_FEEDS = [
+        {
+          id: DIRECTORY_FEED_KEYS.DISCOVER,
+          title: "Discover",
+          content: {
+            page: "home"
+          }
+        },
+        {
+          id: DIRECTORY_FEED_KEYS.HOT_UPDATES,
+          title: "Hot Updates",
+          content: {
+            list: {
+              key: DIRECTORY_FEED_KEYS.HOT_UPDATES
+            }
+          }
+        },
+        {
+          id: DIRECTORY_FEED_KEYS.LATEST_UPDATES,
+          title: "Latest Updates",
+          content: {
+            list: {
+              key: DIRECTORY_FEED_KEYS.LATEST_UPDATES
+            }
+          }
+        },
+        {
+          id: DIRECTORY_FEED_KEYS.POPULAR,
+          title: "Popular",
+          content: {
+            list: {
+              key: DIRECTORY_FEED_KEYS.POPULAR
+            }
+          }
+        },
+        {
+          id: DIRECTORY_FEED_KEYS.RECENTLY_ADDED,
+          title: "Recently Added",
+          content: {
+            list: {
+              key: DIRECTORY_FEED_KEYS.RECENTLY_ADDED
+            }
+          }
+        },
+        {
+          id: DIRECTORY_FEED_KEYS.SUBSCRIBERS,
+          title: "Most Subscribed",
+          content: {
+            list: {
+              key: DIRECTORY_FEED_KEYS.SUBSCRIBERS
+            }
+          }
+        }
+      ];
+      var STATIC_HOME_PAGE = {
+        feeds: STATIC_CUSTOM_FEEDS
+      };
+      var FEED_EXPLORE_CONFIG = {
+        [DIRECTORY_FEED_KEYS.DISCOVER]: {
+          mode: "hot_updates"
+        },
+        [DIRECTORY_FEED_KEYS.HOT_UPDATES]: {
+          mode: "hot_updates"
+        },
+        [DIRECTORY_FEED_KEYS.LATEST_UPDATES]: {
+          mode: "latest_updates"
+        },
+        [DIRECTORY_FEED_KEYS.POPULAR]: {
+          mode: "popular",
+          defaultSortBy: "Popularity",
+          defaultSortAscending: false
+        },
+        [DIRECTORY_FEED_KEYS.RECENTLY_ADDED]: {
+          mode: "recently_added",
+          defaultSortBy: "Recently Added",
+          defaultSortAscending: false
+        },
+        [DIRECTORY_FEED_KEYS.SUBSCRIBERS]: {
+          mode: "subscribers",
+          defaultSortBy: "Subscribers",
+          defaultSortAscending: false
+        }
+      };
+      var _Target = class _Target {
+        constructor(api) {
+          __publicField(this, "info", _Target.info);
+          __publicField(this, "api");
+          __publicField(this, "extractSeriesId", api_js_1.extractSeriesId);
+          __publicField(this, "extractChapterId", api_js_1.extractChapterId);
+          __publicField(this, "resolveImageUrl", api_js_1.resolveImageUrl);
+          __publicField(this, "safeEncodeUrl", api_js_1.safeEncodeUrl);
+          __publicField(this, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
+          __publicField(this, "getPageHeadersForMode", constants_js_1.getPageHeadersForMode);
+          __publicField(this, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
+          __publicField(this, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
+          __publicField(this, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
+          __publicField(this, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
+          this.api = api instanceof api_js_1.WeebCentralApiClient ? api : new api_js_1.WeebCentralApiClient();
+        }
+        /**
+         * Provides source-level configuration including imageReferer, cloudflareResolutionURL, and standardHeaders.
+         */
+        getConfiguration() {
+          return STATIC_CONFIGURATION;
+        }
+        /**
+         * Intercepts outgoing image requests to inject active browsing mode headers and Referer.
+         */
+        async willRequestImage(requestOrUrl) {
+          return this.api.configureImageRequest(requestOrUrl);
+        }
+        // =========================================================================
+        // HomeProvider
+        // =========================================================================
+        async getHomePage() {
+          return STATIC_HOME_PAGE;
+        }
+        async getItemPage(key, page) {
+          if (page > 1 && key === "home") {
+            return {
+              sections: [],
+              isLastPage: true
+            };
+          }
+          const prefs = await (0, preferences_js_1.getUserPreferences)();
+          let firstCfError = null;
+          const captureShelf = async (work) => {
+            try {
+              const res = await work;
+              return Array.isArray(res == null ? void 0 : res.items) ? res.items : [];
+            } catch (error) {
+              if (error instanceof CloudflareError && !firstCfError) {
+                firstCfError = error;
+              }
+              return [];
+            }
+          };
+          const [hotItems, latestItems, popularItems] = await Promise.all([
+            captureShelf(this.api.fetchHotUpdates(1, prefs)),
+            captureShelf(this.api.fetchLatestUpdates(1, prefs)),
+            captureShelf(this.api.fetchExplore({
+              mode: "popular",
+              sortBy: "Popularity",
+              sortAscending: false,
+              page: 1,
+              limit: 24
+            }, prefs))
+          ]);
+          const candidateSections = [
+            {
+              id: HOME_SECTION_KEYS.HOT_UPDATES,
+              title: "Hot Updates",
+              subtitle: "Trending and active releases on WeebCentral",
+              style: toolchain_1.PageSectionStyle.BANNER,
+              items: hotItems,
+              destination: HOT_UPDATES_DESTINATION
+            },
+            {
+              id: HOME_SECTION_KEYS.LATEST_UPDATES,
+              title: "Latest Updates",
+              subtitle: "Recently updated manga, manhwa, and manhua chapters",
+              style: toolchain_1.PageSectionStyle.DEFAULT,
+              items: latestItems,
+              destination: LATEST_UPDATES_DESTINATION
+            },
+            {
+              id: HOME_SECTION_KEYS.POPULAR,
+              title: "Popular Series",
+              subtitle: "Most popular titles across WeebCentral",
+              style: toolchain_1.PageSectionStyle.DEFAULT,
+              items: popularItems,
+              destination: POPULAR_DESTINATION
+            }
+          ];
+          const sections = candidateSections.filter((sec) => Array.isArray(sec.items) && sec.items.length > 0);
+          if (sections.length === 0 && firstCfError) {
+            throw firstCfError;
+          }
+          return {
+            sections,
+            isLastPage: true
+          };
+        }
+        async getPageSectionItems(sectionKey, _pageKey) {
+          var _a;
+          const config = FEED_EXPLORE_CONFIG[sectionKey];
+          const res = await this.api.fetchExplore({
+            mode: (_a = config == null ? void 0 : config.mode) != null ? _a : "popular",
+            sortBy: config == null ? void 0 : config.defaultSortBy,
+            sortAscending: config == null ? void 0 : config.defaultSortAscending,
+            page: 1
+          });
+          return res.items;
+        }
+        // =========================================================================
+        // DirectoryHandler
+        // =========================================================================
+        async getCustomFeeds() {
+          return STATIC_CUSTOM_FEEDS;
+        }
+        async getItemList(request, page) {
+          var _a, _b, _c, _d, _e, _f;
+          const key = (_a = request.key) != null ? _a : DIRECTORY_FEED_KEYS.POPULAR;
+          const config = FEED_EXPLORE_CONFIG[key];
+          const sortBy = (_c = (_b = request.sort) == null ? void 0 : _b.key) != null ? _c : config == null ? void 0 : config.defaultSortBy;
+          const sortAscending = (_e = (_d = request.sort) == null ? void 0 : _d.ascending) != null ? _e : config == null ? void 0 : config.defaultSortAscending;
+          return this.api.fetchExplore({
+            mode: (_f = config == null ? void 0 : config.mode) != null ? _f : "popular",
+            sortBy,
+            sortAscending,
+            page
+          });
+        }
+        // =========================================================================
+        // Searchable & Filterable
+        // =========================================================================
+        async getSearchFilters() {
+          return (0, filters_js_1.getSearchFilters)();
+        }
+        async getSortOptions() {
+          return (0, filters_js_1.getSortOptions)();
+        }
+        async getSearchResults(request, page) {
+          const exploreParams = (0, filters_js_1.mapFiltersToExploreParams)(request.filters, request.sort, request.query, page);
+          return this.api.fetchExplore(exploreParams);
+        }
+        // =========================================================================
+        // ContentResolver
+        // =========================================================================
+        canResolveUrl(url) {
+          const trimmed = (url != null ? url : "").trim();
+          return constants_js_1.SERIES_URL_REGEX.test(trimmed);
+        }
+        async resolveUrl(url) {
+          return this.getContent(url);
+        }
+        async getContent(contentId) {
+          const { content } = await this.api.fetchSeriesDetails(contentId);
+          return content;
+        }
+        // =========================================================================
+        // ChapterProvider
+        // =========================================================================
+        async getChapters(contentId) {
+          return this.api.fetchChapters(contentId);
+        }
+        async getChapterPages(contentId, chapterId) {
+          return this.api.fetchChapterPages(contentId, chapterId);
+        }
+        // =========================================================================
+        // PreferenceProvider
+        // =========================================================================
+        async getSettingsPage() {
+          return (0, preferences_js_1.buildSettingsForm)();
+        }
+        async getPreferenceMenu() {
+          return (0, preferences_js_1.buildSettingsForm)();
+        }
+        async onFormSubmitted(_id, data) {
+          await (0, preferences_js_1.updateUserPreferences)(data);
+        }
+      };
+      __publicField(_Target, "info", {
+        id: constants_js_1.SOURCE_ID,
+        name: constants_js_1.SOURCE_NAME,
+        version: constants_js_1.SOURCE_VERSION,
+        website: constants_js_1.BASE_URL,
+        rating: toolchain_1.ContentRating.EVERYONE,
+        thumbnail: constants_js_1.FALLBACK_COVER_URL,
+        languages: ["en"]
+      });
+      __publicField(_Target, "extractSeriesId", api_js_1.extractSeriesId);
+      __publicField(_Target, "extractChapterId", api_js_1.extractChapterId);
+      __publicField(_Target, "resolveImageUrl", api_js_1.resolveImageUrl);
+      __publicField(_Target, "safeEncodeUrl", api_js_1.safeEncodeUrl);
+      __publicField(_Target, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
+      __publicField(_Target, "getPageHeadersForMode", constants_js_1.getPageHeadersForMode);
+      __publicField(_Target, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
+      __publicField(_Target, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
+      __publicField(_Target, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
+      __publicField(_Target, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
+      var Target = _Target;
+      exports.default = Target;
+      exports.Target = Target;
+      Target.info.version = 1;
+      var api_js_2 = require_api();
+      Object.defineProperty(exports, "extractChapterId", { enumerable: true, get: function() {
+        return api_js_2.extractChapterId;
+      } });
+      Object.defineProperty(exports, "extractSeriesId", { enumerable: true, get: function() {
+        return api_js_2.extractSeriesId;
+      } });
+      Object.defineProperty(exports, "parseChapterListHtml", { enumerable: true, get: function() {
+        return api_js_2.parseChapterListHtml;
+      } });
+      Object.defineProperty(exports, "parseChapterPagesHtml", { enumerable: true, get: function() {
+        return api_js_2.parseChapterPagesHtml;
+      } });
+      Object.defineProperty(exports, "parseSearchResultsHtml", { enumerable: true, get: function() {
+        return api_js_2.parseSearchResultsHtml;
+      } });
+      Object.defineProperty(exports, "parseSeriesDetailHtml", { enumerable: true, get: function() {
+        return api_js_2.parseSeriesDetailHtml;
+      } });
+      Object.defineProperty(exports, "parseUpdatesHtml", { enumerable: true, get: function() {
+        return api_js_2.parseUpdatesHtml;
+      } });
+      Object.defineProperty(exports, "resolveImageUrl", { enumerable: true, get: function() {
+        return api_js_2.resolveImageUrl;
+      } });
+      Object.defineProperty(exports, "safeEncodeUrl", { enumerable: true, get: function() {
+        return api_js_2.safeEncodeUrl;
+      } });
+      var constants_js_2 = require_constants();
+      Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_2.getApiHeadersForMode;
+      } });
+      Object.defineProperty(exports, "getImageHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_2.getImageHeadersForMode;
+      } });
+      Object.defineProperty(exports, "getPageHeadersForMode", { enumerable: true, get: function() {
+        return constants_js_2.getPageHeadersForMode;
+      } });
+      var preferences_js_2 = require_preferences();
+      Object.defineProperty(exports, "getChapterCacheBufferDurationMs", { enumerable: true, get: function() {
+        return preferences_js_2.getChapterCacheBufferDurationMs;
+      } });
+      Object.defineProperty(exports, "getConnectionBrowsingMode", { enumerable: true, get: function() {
+        return preferences_js_2.getConnectionBrowsingMode;
+      } });
+      Object.defineProperty(exports, "invalidatePreferencesCache", { enumerable: true, get: function() {
+        return preferences_js_2.invalidatePreferencesCache;
+      } });
+    }
+  });
+
+  // __temp__/wrappers/org.weebcentral.js
+  var require_org_weebcentral = __commonJS({
+    "__temp__/wrappers/org.weebcentral.js"(exports) {
+      init_Buffer();
+      init_process();
+      var runtime = require_runtime();
+      var sourceModule = require_org();
+      var cls = runtime.resolveDefaultExport(sourceModule);
+      exports.SourceMetadata = { "id": "org.weebcentral", "name": "Weeb Central", "version": 1, "website": "https://weebcentral.com", "rating": 0, "thumbnail": "https://weebcentral.com/static/images/brand.png", "languages": ["en"] };
+      exports.SourceConfiguration = null;
+      exports.bootstrap = function bootstrap() {
+        var args = null;
+        return runtime.instantiateSource(cls, args ? { args } : void 0);
+      };
+    }
+  });
+  return require_org_weebcentral();
+})();

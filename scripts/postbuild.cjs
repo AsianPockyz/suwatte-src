@@ -21,7 +21,7 @@ if (fs.existsSync(distSourcesDir)) {
   }
 }
 
-// 2. Ensure assets/ and dist/assets/ contain Atsu.png, imhentai.png, and novelfull.png
+// 2. Ensure assets/ and dist/assets/ contain Atsu.png, imhentai.png, novelfull.png, and weebcentral.png
 const assetsDir = path.join(root, "assets");
 const distAssetsDir = path.join(root, "dist", "assets");
 if (!fs.existsSync(distAssetsDir)) {
@@ -32,6 +32,7 @@ const srcImhentaiPng = path.join(assetsDir, "imhentai.png");
 const srcNovelfullPng = fs.existsSync(path.join(assetsDir, "novelfull.png"))
   ? path.join(assetsDir, "novelfull.png")
   : path.join(assetsDir, "NovelFull.png");
+const srcWeebcentralPng = path.join(assetsDir, "weebcentral.png");
 
 if (fs.existsSync(srcAtsuPng) && !fs.existsSync(srcImhentaiPng)) {
   fs.copyFileSync(srcAtsuPng, srcImhentaiPng);
@@ -50,8 +51,14 @@ if (fs.existsSync(srcNovelfullPng)) {
   }
   fs.copyFileSync(srcNovelfullPng, destLower);
 }
+if (fs.existsSync(srcWeebcentralPng)) {
+  fs.copyFileSync(
+    srcWeebcentralPng,
+    path.join(distAssetsDir, "weebcentral.png")
+  );
+}
 
-// 3. Normalize dist/sources.json to catalog manifest schema for moe.atsu, org.imhentai, and org.novelfull
+// 3. Normalize dist/sources.json to catalog manifest schema for moe.atsu, org.imhentai, org.novelfull, and org.weebcentral
 if (fs.existsSync(sourcesJsonPath)) {
   const data = JSON.parse(fs.readFileSync(sourcesJsonPath, "utf8"));
   if (Array.isArray(data.sources)) {
@@ -83,6 +90,18 @@ if (fs.existsSync(sourcesJsonPath)) {
         cleanSource.path = "org.novelfull";
         cleanSource.variantId = "org.novelfull";
         cleanSource.sourceId = "org.novelfull";
+        cleanSource.environment = "jsc";
+      } else if (sourceKey === "org.weebcentral") {
+        cleanSource.id = "org.weebcentral";
+        cleanSource.name = "Weeb Central";
+        cleanSource.version = 1.0;
+        cleanSource.website = "https://weebcentral.com";
+        cleanSource.rating = 0;
+        cleanSource.thumbnail = "weebcentral.png";
+        cleanSource.languages = ["en"];
+        cleanSource.path = "org.weebcentral";
+        cleanSource.variantId = "org.weebcentral";
+        cleanSource.sourceId = "org.weebcentral";
         cleanSource.environment = "jsc";
       } else {
         cleanSource.id = "moe.atsu";

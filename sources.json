@@ -1,6 +1,6 @@
 {
   "catalogVersion": 2,
-  "generatedAt": "2026-11-29T06:51:56.977Z",
+  "generatedAt": "2026-11-29T18:23:24.938Z",
   "listName": "Atsumaru Source",
   "sources": [
     {
@@ -52,6 +52,21 @@
       "path": "org.novelfull",
       "variantId": "org.novelfull",
       "sourceId": "org.novelfull",
+      "environment": "jsc"
+    },
+    {
+      "id": "org.weebcentral",
+      "name": "Weeb Central",
+      "version": 1,
+      "website": "https://weebcentral.com",
+      "rating": 0,
+      "thumbnail": "weebcentral.png",
+      "languages": [
+        "en"
+      ],
+      "path": "org.weebcentral",
+      "variantId": "org.weebcentral",
+      "sourceId": "org.weebcentral",
       "environment": "jsc"
     }
   ]

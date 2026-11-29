@@ -2719,6 +2719,543 @@ assert.ok(
 assert.equal(imManifest.thumbnail, "imhentai.png");
 assert.equal(imManifest.variantId, "org.imhentai");
 assert.equal(imManifest.minSupportedAppVersion, undefined);
-console.log("PASS: dist/sources.json contains valid manifest entries for both moe.atsu and org.imhentai.");
+
+const wcManifest = sourcesCatalog.sources.find((s) => s.id === "org.weebcentral");
+assert.ok(wcManifest, "org.weebcentral manifest entry must exist in dist/sources.json");
+assert.equal(wcManifest.name, "Weeb Central");
+assert.equal(wcManifest.version, 1.0);
+assert.equal(wcManifest.thumbnail, "weebcentral.png");
+assert.equal(wcManifest.variantId, "org.weebcentral");
+assert.equal(wcManifest.environment, "jsc");
+assert.equal(wcManifest.minSupportedAppVersion, undefined);
+console.log("PASS: dist/sources.json contains valid manifest entries for moe.atsu, org.imhentai, org.novelfull, and org.weebcentral.");
+
+// =========================================================================
+// 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.0)
+// =========================================================================
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: WeebCentral (Version 1.0) ===");
+
+const wcSttPath = path.resolve("./dist/sources/org.weebcentral.stt");
+assert.ok(fs.existsSync(wcSttPath), `Bundle file not found at ${wcSttPath}`);
+const wcBundleCode = fs.readFileSync(wcSttPath, "utf8");
+const wcBundleSize = Buffer.byteLength(wcBundleCode, "utf8");
+console.log(`Loaded org.weebcentral.stt: ${wcBundleSize} bytes`);
+assert.ok(wcBundleSize > 10000, `Expected non-trivial WeebCentral bundle, got ${wcBundleSize} bytes`);
+
+const wcMemoryStore = new Map();
+let wcObjectStoreQueryCount = 0;
+let wcLastRequestedUrl = "";
+let wcLastRequestHeaders = null;
+let wcChapterImagesFetchCount = 0;
+
+const wcSampleHotHtml = `
+<section>
+  <article>
+    <a href="/series/01J76XY9000000000000000001/Sakamoto-Days">
+      <picture>
+        <source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" />
+        <img src="https://temp.compsci88.com/cover/fallback/01J76XY9000000000000000001.jpg" alt="Sakamoto Days cover" />
+      </picture>
+      <div class="truncate">Sakamoto Days</div>
+    </a>
+    <a href="/chapters/01J76CH0000000000000000100"><span>Chapter 190</span></a>
+    <span>Manga</span>
+  </article>
+  <article>
+    <a href="/series/01J76XY9000000000000000002/Solo-Leveling-Ragnarok">
+      <img src="/uploads/slr.webp" alt="Solo Leveling: Ragnarok cover" />
+      <div class="truncate">Solo Leveling: Ragnarok</div>
+    </a>
+    <span>Chapter 35</span>
+    <span>Manhwa</span>
+  </article>
+</section>
+`;
+
+const wcSampleLatestHtml = `
+<section>
+  <article>
+    <a href="/series/01J76XY9000000000000000003/Kagurabachi">
+      <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000003.webp" alt="Kagurabachi cover" />
+      <div class="truncate">Kagurabachi</div>
+    </a>
+    <a href="/chapters/01J76CH0000000000000000200"><span>Chapter 62</span></a>
+    <span>Manga</span>
+  </article>
+  <a href="/latest-updates/2">Next</a>
+</section>
+`;
+
+const wcSampleSearchHtml = `
+<section>
+  <article>
+    <a href="/series/01J76XY9000000000000000001/Sakamoto-Days">
+      <picture><source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" /></picture>
+      <div class="text-ellipsis">Sakamoto Days</div>
+    </a>
+    <span>Manga</span>
+    <span>Ongoing</span>
+    <span>2020</span>
+    <a href="/search?included_tag=Action">Action</a>
+    <a href="/search?included_tag=Comedy">Comedy</a>
+  </article>
+  <article>
+    <a href="/series/01J76XY9000000000000000004/Adult-Series">
+      <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000004.webp" />
+      <div class="text-ellipsis">Mature Anthology</div>
+    </a>
+    <span>Manga</span>
+    <span>Complete</span>
+    <span>2021</span>
+    <a href="/search?included_tag=Adult">Adult</a>
+  </article>
+  <article>
+    <a href="/series/01J76XY9000000000000000005/Horror-Manhwa">
+      <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000005.webp" />
+      <div class="text-ellipsis">Nightmare Tower</div>
+    </a>
+    <span>Manhwa</span>
+    <span>Ongoing</span>
+    <span>2023</span>
+    <a href="/search?included_tag=Horror">Horror</a>
+  </article>
+  <article>
+    <a href="/series/01J76XY9000000000000000006/OEL-Comic">
+      <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000006.webp" />
+      <div class="text-ellipsis">TBATE</div>
+    </a>
+    <span>OEL</span>
+    <span>Ongoing</span>
+    <span>2018</span>
+    <a href="/search?included_tag=Fantasy">Fantasy</a>
+  </article>
+  <button hx-get="/search/data?limit=32&offset=32">View More</button>
+</section>
+`;
+
+const wcSampleSeriesHtml = `
+<html>
+  <body>
+    <section>
+      <h1>Sakamoto Days</h1>
+      <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" alt="Sakamoto Days cover" />
+      <ul>
+        <li><strong>Author(s):</strong> <a href="/search?author=Yuto+Suzuki">Yuto Suzuki</a></li>
+        <li><strong>Artist(s):</strong> <a href="/search?author=Yuto+Suzuki">Yuto Suzuki</a></li>
+        <li><strong>Tags(s):</strong> <a href="/search?included_tag=Action">Action</a>, <a href="/search?included_tag=Comedy">Comedy</a>, <a href="/search?included_tag=Shounen">Shounen</a></li>
+        <li><strong>Type:</strong> <a href="/search?included_type=Manga">Manga</a></li>
+        <li><strong>Status:</strong> <a href="/search?included_status=Ongoing">Ongoing</a></li>
+        <li><strong>Released:</strong> 2020</li>
+        <li><strong>Official Translation:</strong> Yes</li>
+        <li><strong>Adult Content:</strong> No</li>
+        <li><strong>Description:</strong><p>Taro Sakamoto was the ultimate assassin, feared by villains and admired by hitmen.</p></li>
+        <li><strong>Associated Name(s):</strong><ul><li>SAKAMOTO DAYS</li><li>サカモトデイズ</li></ul></li>
+      </ul>
+    </section>
+  </body>
+</html>
+`;
+
+const wcSampleFullChapterListHtml = `
+<div>
+  <div>
+    <a href="https://weebcentral.com/chapters/01J76CH0000000000000000190">
+      <span class="grow"><span>Vol. 20 Chapter 190</span></span>
+      <time datetime="2026-11-24T12:00:00Z">Nov 24, 2026</time>
+    </a>
+  </div>
+  <div>
+    <a href="/chapters/01J76CH0000000000000000189">
+      <span class="grow"><span>Chapter 189.5 - Extra</span></span>
+      <time datetime="2026-11-17T12:00:00Z">Nov 17, 2026</time>
+    </a>
+  </div>
+  <div>
+    <a href="/chapters/01J76CH0000000000000000001">
+      <span class="grow"><span>Chapter 1</span></span>
+      <time datetime="invalid-date">Unknown</time>
+    </a>
+  </div>
+</div>
+`;
+
+const wcSampleChapterImagesHtml = `
+<section>
+  <img src="/static/images/brand.png" />
+  <img src="https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png" />
+  <img data-src="//scans-hot.leanbox.us/manga/Sakamoto-Days/0190-002.png" />
+  <img src="HTTPS://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-003.png" />
+  <img src="javascript:alert(1)" />
+</section>
+`;
+
+class MockWcNetworkClient {
+  constructor(builder) {
+    this.builder = builder;
+  }
+
+  async get(url, config = {}) {
+    wcLastRequestedUrl = url;
+    wcLastRequestHeaders = config?.headers ? { ...config.headers } : null;
+
+    if (url.includes("/chapters/ch-cf-403/images")) {
+      return {
+        status: 403,
+        headers: { "cf-mitigated": "challenge" },
+        data: "Just a moment...",
+      };
+    }
+    if (url.includes("/chapters/") && url.includes("/images")) {
+      wcChapterImagesFetchCount++;
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleChapterImagesHtml,
+      };
+    }
+    if (url.includes("/full-chapter-list")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleFullChapterListHtml,
+      };
+    }
+    if (url.includes("/series/")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleSeriesHtml,
+      };
+    }
+    if (url.includes("/hot-updates")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleHotHtml,
+      };
+    }
+    if (url.includes("/latest-updates")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleLatestHtml,
+      };
+    }
+    if (url.includes("/search/data")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: wcSampleSearchHtml,
+      };
+    }
+
+    return {
+      status: 404,
+      headers: {},
+      data: "",
+    };
+  }
+}
+
+const wcSandbox = {
+  console: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
+  setTimeout,
+  clearTimeout,
+  NetworkClient: MockWcNetworkClient,
+  ObjectStore: {
+    get: async (key) => {
+      wcObjectStoreQueryCount++;
+      return wcMemoryStore.get(key) ?? null;
+    },
+    string: async (key) => {
+      wcObjectStoreQueryCount++;
+      const v = wcMemoryStore.get(key);
+      return typeof v === "string" ? v : null;
+    },
+    boolean: async (key) => {
+      wcObjectStoreQueryCount++;
+      const v = wcMemoryStore.get(key);
+      return typeof v === "boolean" ? v : null;
+    },
+    number: async (key) => {
+      wcObjectStoreQueryCount++;
+      const v = wcMemoryStore.get(key);
+      return typeof v === "number" ? v : null;
+    },
+    stringArray: async (key) => {
+      wcObjectStoreQueryCount++;
+      const v = wcMemoryStore.get(key);
+      return Array.isArray(v) ? v : null;
+    },
+    set: async (key, val) => wcMemoryStore.set(key, val),
+    remove: async (key) => wcMemoryStore.delete(key),
+  },
+  CloudflareError: class CloudflareError extends Error {
+    constructor(url) {
+      super(`Cloudflare verification required for ${url}`);
+      this.url = url;
+    }
+  },
+  URL,
+  encodeURI,
+  decodeURI,
+  encodeURIComponent,
+  decodeURIComponent,
+  Math,
+  Date,
+  JSON,
+  Promise,
+  Set,
+  Map,
+  WeakMap,
+  Array,
+  Object,
+  Number,
+  String,
+  Boolean,
+  RegExp,
+  Error,
+  TypeError,
+  RangeError,
+};
+
+const wcContext = vm.createContext(wcSandbox);
+vm.runInContext(wcBundleCode, wcContext);
+
+const WcSourcePackage = wcContext.SourcePackage;
+assert.ok(WcSourcePackage, "WeebCentral SourcePackage must be defined");
+
+const wcMeta = WcSourcePackage.SourceMetadata;
+SourceInfoSchema.parse(wcMeta);
+assert.equal(wcMeta.id, "org.weebcentral");
+assert.equal(wcMeta.name, "Weeb Central");
+assert.equal(wcMeta.version, 1.0);
+assert.equal(wcMeta.website, "https://weebcentral.com");
+assert.equal(wcMeta.rating, 0);
+assert.equal(wcMeta.minSupportedAppVersion, undefined);
+
+const wcRunner = WcSourcePackage.bootstrap();
+assert.ok(wcRunner, "WeebCentral bootstrap() must return a runner");
+assert.equal(wcRunner.info.version, 1.0);
+assert.equal(
+  wcRunner.getChapterText,
+  undefined,
+  "WeebCentral graphic comic source must omit getChapterText()"
+);
+
+// Configuration invariants
+const wcConfig = wcRunner.getConfiguration();
+SourceConfigurationSchema.parse(wcConfig);
+assert.equal(wcConfig.imageReferer, "https://weebcentral.com/");
+assert.equal(wcConfig.cloudflareResolutionURL, "https://weebcentral.com");
+assert.ok(!wcConfig.useClientForImageRequests);
+assert.equal(wcConfig.standardHeaders?.Referer, "https://weebcentral.com/");
+assert.equal(wcConfig.standardHeaders?.Origin, undefined);
+
+// Preferences & browsing modes
+const wcSettings = await wcRunner.getSettingsPage();
+UIFormSchema.parse(wcSettings);
+const wcPrefMenu = await wcRunner.getPreferenceMenu();
+UIFormSchema.parse(wcPrefMenu);
+
+const imgReqDefault = await wcRunner.willRequestImage(
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
+assert.equal(imgReqDefault.headers.Referer, "https://weebcentral.com/");
+assert.equal(imgReqDefault.headers.Origin, undefined);
+assert.ok(imgReqDefault.headers["User-Agent"].includes("Version/18.3"));
+
+await wcRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "strict_browser",
+});
+const imgReqStrict = await wcRunner.willRequestImage(
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
+assert.equal(imgReqStrict.headers["Sec-Fetch-Dest"], "image");
+assert.equal(imgReqStrict.headers.Referer, "https://weebcentral.com/");
+
+await wcRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "standard_native",
+});
+const imgReqNative = await wcRunner.willRequestImage(
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
+assert.equal(imgReqNative.headers.Referer, "https://weebcentral.com/");
+assert.equal(imgReqNative.headers["User-Agent"], undefined);
+
+// Restore default browsing mode
+await wcRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "mobile_safari",
+});
+
+// Home page & Custom Feeds
+const wcHome = await wcRunner.getHomePage();
+HomePageSchema.parse(wcHome);
+const wcHomePageRes = await wcRunner.getItemPage("home", 1);
+ItemPageResponseSchema.parse(wcHomePageRes);
+assert.equal(wcHomePageRes.sections.length, 3);
+assert.equal(wcHomePageRes.sections[0].id, "hot_updates");
+assert.equal(wcHomePageRes.sections[1].id, "latest_updates");
+assert.equal(wcHomePageRes.sections[2].id, "popular");
+assert.equal(
+  wcHomePageRes.sections[0].items[1].coverImage,
+  "https://weebcentral.com/uploads/slr.webp"
+);
+
+const wcFeeds = await wcRunner.getCustomFeeds();
+assert.ok(wcFeeds.length >= 5);
+for (const feed of wcFeeds) {
+  SourceFeedSchema.parse(feed);
+}
+
+const wcLatestPage2 = await wcRunner.getItemList(
+  { key: "latest_updates" },
+  2
+);
+PagedItemListSchema.parse(wcLatestPage2);
+assert.ok(wcLastRequestedUrl.includes("/latest-updates/2"));
+
+// Filters, Sorting & O(1) Preference Filtering
+const wcFilters = await wcRunner.getSearchFilters();
+assert.equal(wcFilters.length, 5);
+for (const f of wcFilters) {
+  SearchFilterSchema.parse(f);
+}
+const wcSortOpts = await wcRunner.getSortOptions();
+SortOptionsSchema.parse(wcSortOpts);
+assert.equal(wcSortOpts.disableOrdering, false);
+
+// Default prefs: showAdult=false excludes Adult series
+await wcRunner.onFormSubmitted("settings", {
+  weebcentral_pref_show_adult: false,
+  weebcentral_pref_excluded_tags: { include: ["Horror"], exclude: [] },
+  weebcentral_pref_enabled_formats: {
+    include: ["Manga", "Manhwa"],
+    exclude: [],
+  },
+});
+
+const wcSearchFiltered = await wcRunner.getSearchResults(
+  {
+    query: "sakamoto",
+    sort: { key: "Popularity", ascending: false },
+    filters: {
+      status: "Completed",
+      tags: { include: ["Action"], exclude: ["Harem"] },
+    },
+  },
+  1
+);
+PagedItemListSchema.parse(wcSearchFiltered);
+assert.ok(wcLastRequestedUrl.includes("/search/data?"));
+assert.ok(wcLastRequestedUrl.includes("text=sakamoto"));
+assert.ok(wcLastRequestedUrl.includes("sort=Popularity"));
+assert.ok(wcLastRequestedUrl.includes("order=Descending"));
+assert.ok(wcLastRequestedUrl.includes("included_status=Complete"));
+assert.ok(wcLastRequestedUrl.includes("included_tag=Action"));
+assert.ok(wcLastRequestedUrl.includes("excluded_tag=Harem"));
+assert.ok(wcLastRequestedUrl.includes("excluded_tag=Horror"));
+assert.equal(wcSearchFiltered.items.length, 1);
+assert.equal(wcSearchFiltered.items[0].title, "Sakamoto Days");
+
+// Deep linking, Content, Chapters & Chapter Cache Buffer
+assert.equal(
+  wcRunner.canResolveUrl("https://weebcentral.com/series/01J76XY9000000000000000001/Sakamoto-Days"),
+  true
+);
+assert.equal(
+  wcRunner.canResolveUrl("https://example.com/series/123"),
+  false
+);
+
+const wcContent = await wcRunner.resolveUrl(
+  "https://weebcentral.com/series/01J76XY9000000000000000001/Sakamoto-Days"
+);
+ContentSchema.parse(wcContent);
+assert.equal(wcContent.title, "Sakamoto Days");
+assert.equal(wcContent.credits.length, 2);
+assert.equal(wcContent.additionalDetails.Format, "Manga");
+assert.equal(wcContent.additionalDetails.Status, "Ongoing");
+assert.equal(wcContent.additionalDetails.Released, "2020");
+assert.ok(wcContent.additionalTitles.includes("サカモトデイズ"));
+
+const wcChapters = await wcRunner.getChapters("01J76XY9000000000000000001");
+assert.equal(wcChapters.length, 3);
+for (const ch of wcChapters) {
+  ChapterSchema.parse(ch);
+}
+assert.equal(wcChapters[0].number, 190);
+assert.equal(wcChapters[0].volume, 20);
+assert.equal(wcChapters[1].number, 189.5);
+assert.equal(wcChapters[2].date, undefined);
+
+// Chapter page cache buffer test (5m default -> 2nd call hits cache)
+wcChapterImagesFetchCount = 0;
+const wcPages1 = await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+assert.equal(wcChapterImagesFetchCount, 1);
+assert.equal(wcPages1.length, 3);
+for (const p of wcPages1) {
+  ChapterPageSchema.parse(p);
+  assert.ok(p.url.startsWith("https://"));
+}
+assert.equal(
+  wcPages1[1].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-002.png"
+);
+assert.equal(
+  wcPages1[2].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-003.png"
+);
+
+// Mutate returned page to verify cache returns defensive clones
+wcPages1[0].url = "https://mutated.invalid/test.png";
+const wcPages2 = await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+assert.equal(wcChapterImagesFetchCount, 1, "5m cache buffer must avoid duplicate network fetch");
+assert.equal(
+  wcPages2[0].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
+
+// invalidatePreferencesCache() clears chapter page cache
+wcRunner.invalidatePreferencesCache();
+const wcPages3 = await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+assert.equal(wcChapterImagesFetchCount, 2, "invalidatePreferencesCache() must clear chapter page buffer");
+assert.equal(wcPages3.length, 3);
+
+// Off mode bypasses cache
+await wcRunner.onFormSubmitted("settings", { chapter_cache_buffer: "off" });
+await wcRunner.getChapterPages("01J76XY9000000000000000001", "01J76CH0000000000000000190");
+await wcRunner.getChapterPages("01J76XY9000000000000000001", "01J76CH0000000000000000190");
+assert.equal(wcChapterImagesFetchCount, 4, "chapter_cache_buffer='off' must not cache pages");
+
+// CloudflareError propagation check
+await assert.rejects(
+  async () => wcRunner.getChapterPages("01J76XY9000000000000000001", "ch-cf-403"),
+  (err) => err instanceof wcContext.CloudflareError
+);
+
+// Preference memoization check (ObjectStore queried once per lifecycle)
+wcRunner.invalidatePreferencesCache();
+wcObjectStoreQueryCount = 0;
+await wcRunner.getHomePage();
+await wcRunner.getItemPage("home", 1);
+const countAfterHome = wcObjectStoreQueryCount;
+await wcRunner.getSearchResults({ query: "test" }, 1);
+assert.equal(
+  wcObjectStoreQueryCount,
+  countAfterHome,
+  "Preferences must remain memoized across requests without re-reading ObjectStore"
+);
+
+console.log("PASS: WeebCentral (org.weebcentral v1.0) verified in isolated JSC VM.");
 
 console.log("=== ALL ISOLATED JAVASCRIPTCORE TESTS PASSED ===");
