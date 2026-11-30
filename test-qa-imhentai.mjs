@@ -17,7 +17,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== IMHentai QA Automated Sandboxed Validation Loop (v1.7) ===");
+console.log("=== IMHentai QA Automated Sandboxed Validation Loop (v1.9) ===");
 
 // 1. Read the compiled production bundle for IMHentai
 const sttPath = path.resolve("./dist/sources/org.imhentai.stt");
@@ -221,6 +221,16 @@ const sampleGalleryDetailHtml = `
 </html>
 `;
 
+const sampleEHentaiHtml = `
+<html>
+<body>
+  <div class="itg gltc">
+    <a href="https://e-hentai.org/g/123456/5uqtji3sho/">Test Gallery</a>
+  </div>
+</body>
+</html>
+`;
+
 class MockImHentaiNetworkClient {
   constructor(builder) {
     this.builder = builder;
@@ -228,6 +238,13 @@ class MockImHentaiNetworkClient {
 
   async get(url, _config = {}) {
     imLastRequestedUrl = url;
+    if (url.includes("e-hentai.org")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        data: sampleEHentaiHtml,
+      };
+    }
     if (url.includes("/gallery/")) {
       imGalleryFetchCount++;
       return {
@@ -241,6 +258,29 @@ class MockImHentaiNetworkClient {
       headers: { "content-type": "text/html; charset=utf-8" },
       data: sampleListingHtml,
     };
+  }
+
+  async post(url, _body, _config = {}) {
+    imLastRequestedUrl = url;
+    if (url.includes("api.e-hentai.org")) {
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: {
+          gmetadata: [
+            {
+              gid: 123456,
+              token: "5uqtji3sho",
+              title: "[Circle Alpha & Artist Beta] Blue Archive \"Summer Special\" '26 [English]",
+              title_jpn: "[サークルアルファ] ブルーアーカイブ夏コミ新刊",
+              category: "Doujinshi",
+              tags: ["language:english", "parody:blue archive"],
+            },
+          ],
+        },
+      };
+    }
+    return { status: 200, headers: {}, data: {} };
   }
 }
 
@@ -324,7 +364,7 @@ assert.ok(
 const imMetadata = ImSourcePackage.SourceMetadata;
 assert.equal(imMetadata.id, "org.imhentai", "IMHentai ID must be org.imhentai");
 assert.equal(imMetadata.name, "IMHentai", "IMHentai name must be IMHentai");
-assert.equal(imMetadata.version, 1.7, "IMHentai version must be numeric 1.7");
+assert.equal(imMetadata.version, 1.9, "IMHentai version must be numeric 1.9");
 assert.equal(imMetadata.website, "https://imhentai.xxx");
 assert.equal(
   imMetadata.rating,
@@ -348,8 +388,8 @@ assert.ok(
   imRunner,
   "SourcePackage.bootstrap() must return a valid runner instance"
 );
-assert.equal(imRunner.info.version, 1.7, "Runner info.version must be 1.7");
-console.log("PASS: SourcePackage.bootstrap() executed cleanly (v1.7).");
+assert.equal(imRunner.info.version, 1.9, "Runner info.version must be 1.9");
+console.log("PASS: SourcePackage.bootstrap() executed cleanly (v1.9).");
 
 // 5. Configuration Validation
 const imConfig = imRunner.getConfiguration();
@@ -372,47 +412,45 @@ assert.equal(
 );
 console.log("PASS: getConfiguration() adheres to schema specifications.");
 
-// 6. Custom Feeds Validation (Exact 5 feeds)
+// 6. Custom Feeds Validation (Exact 8 feeds)
 const imFeeds = await imRunner.getCustomFeeds();
-assert.equal(imFeeds.length, 5, "Expected exactly 5 custom browse feeds");
+assert.equal(imFeeds.length, 8, "Expected exactly 8 custom browse feeds");
 const expectedFeedIds = [
   "discover",
-  "trending",
-  "popular",
+  "popular_daily",
+  "popular_weekly",
+  "popular_monthly",
+  "top_rated_daily",
+  "top_rated_weekly",
+  "top_rated_monthly",
   "latest",
-  "top_rated",
 ];
 for (let i = 0; i < expectedFeedIds.length; i++) {
   assert.equal(imFeeds[i].id, expectedFeedIds[i]);
   SourceFeedSchema.parse(imFeeds[i]);
 }
-console.log("PASS: getCustomFeeds() returns all 5 feeds with valid schemas.");
+console.log("PASS: getCustomFeeds() returns all 8 feeds with valid schemas.");
 
 // 7. Home Page & Parallel Shelf Execution
 const imHomePage = await imRunner.getHomePage();
 HomePageSchema.parse(imHomePage);
-assert.ok(imHomePage.sections.length >= 4, "Expected at least 4 home sections");
+assert.equal(imHomePage.sections.length, 3, "Expected 3 home sections");
 const imHomeSections = await imRunner.getItemPage("home", 1);
 ItemPageResponseSchema.parse(imHomeSections);
 assert.equal(
   imHomeSections.sections[0].id,
-  "spotlight",
-  "Section 0 must be spotlight"
+  "popular_today",
+  "Section 0 must be popular_today"
 );
 assert.equal(
   imHomeSections.sections[1].id,
-  "trending_now",
-  "Section 1 must be trending_now"
+  "popular_this_week",
+  "Section 1 must be popular_this_week"
 );
 assert.equal(
   imHomeSections.sections[2].id,
-  "fresh_releases",
-  "Section 2 must be fresh_releases"
-);
-assert.equal(
-  imHomeSections.sections[3].id,
-  "top_rated",
-  "Section 3 must be top_rated"
+  "latest_releases",
+  "Section 2 must be latest_releases"
 );
 console.log("PASS: getHomePage() & getItemPage() pass schema validation.");
 
@@ -435,10 +473,13 @@ assert.ok(imPrefMenu, "getPreferenceMenu() must return a form");
 assert.ok(imSettingsPage, "getSettingsPage() must return a form");
 UIFormSchema.parse(imPrefMenu);
 UIFormSchema.parse(imSettingsPage);
-assert.equal(imPrefMenu.sections.length, 3, "Form must have 3 sections");
-assert.equal(imPrefMenu.sections[0].header, "Allowed Categories");
-assert.equal(imPrefMenu.sections[1].header, "Languages");
-assert.equal(imPrefMenu.sections[2].header, "Title Formatting");
+assert.equal(imPrefMenu.sections.length, 6, "Form must have 6 sections");
+assert.equal(imPrefMenu.sections[0].header, "Leaderboard Scan Buffer Depth");
+assert.equal(imPrefMenu.sections[1].header, "Language Controls");
+assert.equal(imPrefMenu.sections[2].header, "Content & Format Categories");
+assert.equal(imPrefMenu.sections[3].header, "Heavy Trope Exclusions");
+assert.equal(imPrefMenu.sections[4].header, "Custom Tag Blacklist");
+assert.equal(imPrefMenu.sections[5].header, "Title Display");
 console.log("PASS: getPreferenceMenu() and getSettingsPage() return valid forms.");
 
 // 10. Search Filters & Sort Options
@@ -597,9 +638,10 @@ assert.ok(
 
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist");
-assert.ok(
-  atsuManifest.version === 2.4 || atsuManifest.version === 2.3,
-  "moe.atsu version must be 2.4"
+assert.equal(
+  atsuManifest.version,
+  2.9,
+  "moe.atsu version must be 2.9"
 );
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
@@ -607,11 +649,11 @@ assert.equal(atsuManifest.minSupportedAppVersion, undefined);
 
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(imManifest, "org.imhentai manifest entry must exist");
-assert.equal(imManifest.version, 1.7, "org.imhentai version must be 1.7");
+assert.equal(imManifest.version, 1.9, "org.imhentai version must be 1.9");
 assert.equal(imManifest.thumbnail, "imhentai.png");
 assert.equal(imManifest.path, "org.imhentai");
 assert.equal(imManifest.variantId, "org.imhentai");
 assert.equal(imManifest.minSupportedAppVersion, undefined);
-console.log("PASS: Multi-source catalog manifest (dist/sources.json) aligned to v1.7.");
+console.log("PASS: Multi-source catalog manifest (dist/sources.json) aligned to v1.9.");
 
 console.log("=== ALL IMHENTAI QA AUTOMATED VALIDATION CHECKS PASSED ===");

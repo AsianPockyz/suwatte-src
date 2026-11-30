@@ -2704,9 +2704,10 @@ assert.equal(atsuManifest.minSupportedAppVersion, undefined);
 
 const novelfullManifest = sourcesCatalog.sources.find((s) => s.id === "org.novelfull");
 assert.ok(novelfullManifest, "org.novelfull manifest entry must exist in dist/sources.json");
-assert.ok(
-  novelfullManifest.version === 1.6 || novelfullManifest.version === 1.9,
-  "novelfullManifest.version must be 1.6 or 1.9"
+assert.equal(
+  novelfullManifest.version,
+  2.0,
+  "novelfullManifest.version must be 2.0"
 );
 
 assert.ok(imManifest, "org.imhentai manifest entry must exist in dist/sources.json");
