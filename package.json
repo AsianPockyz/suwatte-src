@@ -1,6 +1,6 @@
 {
   "name": "suwatte-atsu",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "scripts": {
     "build": "suwatte build",
     "postbuild": "node scripts/postbuild.cjs"

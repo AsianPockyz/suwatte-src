@@ -455,6 +455,20 @@ export async function getConnectionBrowsingMode(): Promise<ConnectionBrowsingMod
   );
 }
 
+/**
+ * Synchronously returns the cached Connection / Browsing Mode for synchronous
+ * delegate hooks such as `getConfiguration()`, kicking off background hydration
+ * from `ObjectStore` when not yet hydrated.
+ */
+export function getCachedConnectionBrowsingMode(): ConnectionBrowsingMode {
+  if (!isHydrated && !inflightHydration) {
+    void getUserPreferences();
+  }
+  return normalizeConnectionBrowsingMode(
+    memoryPreferences.connectionBrowsingMode ?? DEFAULT_CONNECTION_BROWSING_MODE
+  );
+}
+
 export async function getChapterCacheBuffer(): Promise<ChapterCacheBufferOption> {
   return (
     (await getUserPreferences()).chapterCacheBuffer ??

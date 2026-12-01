@@ -36,7 +36,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 
 | Source ID | Name | Version | Rating | Thumbnail | Test Harness |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `moe.atsu` | Atsumaru | `2.9` | `1` | `Atsu.png` | `node test-jsc.mjs` |
+| `moe.atsu` | Atsumaru | `3` (`3.0`) | `1` | `Atsu.png` | `node test-jsc.mjs` |
 | `org.imhentai` | IMHentai | `1.9` | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
 | `org.weebcentral` | Weeb Central | `1` (`1.0`) | `0` | `weebcentral.png` | `node test-jsc.mjs` |

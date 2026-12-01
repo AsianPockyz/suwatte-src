@@ -640,8 +640,8 @@ const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist");
 assert.equal(
   atsuManifest.version,
-  2.9,
-  "moe.atsu version must be 2.9"
+  3.0,
+  "moe.atsu version must be 3.0"
 );
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");

@@ -38,6 +38,7 @@ import {
   getImageHeadersForMode,
   MANGA_URL_REGEX,
   NOVEL_URL_REGEX,
+  OFFICIAL_APP_IMAGE_HEADERS,
   REFERER_URL,
   SOURCE_ID,
   SOURCE_NAME,
@@ -51,6 +52,7 @@ import {
 } from "./filters.js";
 import {
   buildSettingsForm,
+  getCachedConnectionBrowsingMode,
   getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
@@ -98,6 +100,13 @@ const STATIC_CONFIGURATION: AtsuSourceConfiguration = Object.freeze({
   imageReferer: REFERER_URL,
   cloudflareResolutionURL: CLOUDFLARE_FALLBACK_URL,
   standardHeaders: STANDARD_HEADERS,
+});
+
+const OFFICIAL_APP_CONFIGURATION: AtsuSourceConfiguration = Object.freeze({
+  imageReferer: REFERER_URL,
+  cloudflareResolutionURL: CLOUDFLARE_FALLBACK_URL,
+  standardHeaders: OFFICIAL_APP_IMAGE_HEADERS,
+  useClientForImageRequests: true,
 });
 
 const SPOTLIGHT_DESTINATION = ItemListDestination(
@@ -394,13 +403,17 @@ export default class Target
 
   constructor(api?: AtsuApiClient) {
     this.api = api instanceof AtsuApiClient ? api : new AtsuApiClient();
+    void getUserPreferences();
   }
 
   /**
-   * Provides source-level configuration including imageReferer, cloudflareResolutionURL, and standardHeaders.
+   * Provides source-level configuration including imageReferer, cloudflareResolutionURL,
+   * standardHeaders, and mode-scoped useClientForImageRequests for Official App mode.
    */
   getConfiguration(): SourceConfiguration {
-    return STATIC_CONFIGURATION;
+    return getCachedConnectionBrowsingMode() === "official_app"
+      ? OFFICIAL_APP_CONFIGURATION
+      : STATIC_CONFIGURATION;
   }
 
   /**
@@ -667,7 +680,7 @@ export default class Target
   }
 }
 
-Target.info.version = 2.9;
+Target.info.version = 3.0;
 
 export {
   getItemEffectiveFormat,

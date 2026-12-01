@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== Isolated JavaScriptCore Sandbox Test (Version 2.9) ===");
+console.log("=== Isolated JavaScriptCore Sandbox Test (Version 3.0) ===");
 
 // 1. Read the compiled production bundle
 const sttPath = path.resolve("./dist/sources/moe.atsu.stt");
@@ -569,14 +569,14 @@ const metadata = SourcePackage.SourceMetadata;
 SourceInfoSchema.parse(metadata);
 assert.equal(metadata.id, "moe.atsu", "Source ID must be moe.atsu");
 assert.equal(metadata.name, "Atsumaru", "Source name must be Atsumaru");
-assert.equal(metadata.version, 2.9, "Source version must be 2.9");
+assert.equal(metadata.version, 3.0, "Source version must be 3.0");
 assert.equal(
   metadata.minSupportedAppVersion,
   undefined,
   "minSupportedAppVersion must not block install"
 );
 console.log(
-  "PASS: SourceMetadata adheres to SourceInfoSchema with version 2.9."
+  "PASS: SourceMetadata adheres to SourceInfoSchema with version 3.0."
 );
 
 // 5. Bootstrap runner instance
@@ -587,8 +587,8 @@ assert.ok(
 );
 assert.equal(
   runner.info.version,
-  2.9,
-  "Runner instance info.version must be 2.9"
+  3.0,
+  "Runner instance info.version must be 3.0"
 );
 console.log("PASS: runner instantiated via SourcePackage.bootstrap().");
 
@@ -882,10 +882,18 @@ assert.equal(
   "willRequestImage must enforce mode Referer over stale Referer"
 );
 
-// Switch to standard_native mode and verify immediate effect via willRequestImage
+// Switch to standard_native mode and verify immediate effect via willRequestImage and getConfiguration
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "standard_native",
 });
+const standardConfig = runner.getConfiguration();
+SourceConfigurationSchema.parse(standardConfig);
+assert.equal(standardConfig.imageReferer, "https://atsu.moe/");
+assert.equal(standardConfig.cloudflareResolutionURL, "https://atsu.moe");
+assert.ok(
+  !standardConfig.useClientForImageRequests,
+  "standard_native getConfiguration().useClientForImageRequests must be omitted or false"
+);
 const standardImgReq = await runner.willRequestImage({ url: avifUrl });
 assert.equal(standardImgReq.url, avifUrl);
 assert.equal(
@@ -898,6 +906,14 @@ assert.equal(
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "strict_browser",
 });
+const strictConfig = runner.getConfiguration();
+SourceConfigurationSchema.parse(strictConfig);
+assert.equal(strictConfig.imageReferer, "https://atsu.moe/");
+assert.equal(strictConfig.cloudflareResolutionURL, "https://atsu.moe");
+assert.ok(
+  !strictConfig.useClientForImageRequests,
+  "strict_browser getConfiguration().useClientForImageRequests must be omitted or false"
+);
 const strictImgReq = await runner.willRequestImage(avifUrl);
 assert.equal(strictImgReq.url, avifUrl);
 assert.equal(strictImgReq.headers?.["Sec-Fetch-Dest"], "image");
@@ -907,7 +923,7 @@ assert.equal(strictImgReq.headers?.Origin, undefined);
 assert.equal(strictImgReq.headers?.["Cache-Control"], undefined);
 assert.equal(strictImgReq.headers?.Pragma, undefined);
 
-// Switch to official_app mode + original imageFormat and verify AVIF Accept + split identity
+// Switch to official_app mode + original imageFormat and verify AVIF Accept + split identity + useClientForImageRequests
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "official_app",
   atsu_pref_image_format: "original",
@@ -916,6 +932,30 @@ assert.equal(
   await runner.getConnectionBrowsingMode(),
   "official_app",
   "getConnectionBrowsingMode must return official_app"
+);
+const officialConfig = runner.getConfiguration();
+SourceConfigurationSchema.parse(officialConfig);
+assert.equal(officialConfig.imageReferer, "https://atsu.moe/");
+assert.equal(officialConfig.cloudflareResolutionURL, "https://atsu.moe");
+assert.equal(
+  officialConfig.useClientForImageRequests,
+  true,
+  "official_app getConfiguration().useClientForImageRequests must be true"
+);
+assert.equal(
+  officialConfig.standardHeaders?.Referer,
+  "https://atsu.moe/",
+  "official_app standardHeaders must preserve Referer"
+);
+assert.equal(
+  officialConfig.standardHeaders?.Origin,
+  undefined,
+  "official_app standardHeaders must NOT include Origin"
+);
+assert.ok(
+  officialConfig.standardHeaders?.["User-Agent"]?.includes("Linux; Android") &&
+    officialConfig.standardHeaders?.["User-Agent"]?.includes("Chrome/"),
+  "official_app standardHeaders must use Chrome-for-Android User-Agent"
 );
 const officialImgReq = await runner.willRequestImage(avifUrl);
 assert.equal(
@@ -1009,6 +1049,12 @@ await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
   atsu_pref_image_format: "webp",
 });
+const restoredMobileSafariConfig = runner.getConfiguration();
+SourceConfigurationSchema.parse(restoredMobileSafariConfig);
+assert.ok(
+  !restoredMobileSafariConfig.useClientForImageRequests,
+  "Restoring mobile_safari must omit or disable getConfiguration().useClientForImageRequests"
+);
 
 // Verify Section 5 (Format & Medium Preferences) has all 6 formats with default Manga, Manhwa, Manhua
 const formatPrefSelect = settingsForm.sections[4].views[0];
@@ -1506,6 +1552,11 @@ assert.equal(
   "invalidatePreferencesCache() must clear cached browsing mode so ObjectStore update takes effect immediately"
 );
 assert.equal(
+  runner.getConfiguration().useClientForImageRequests,
+  true,
+  "getConfiguration().useClientForImageRequests must be true after hydrating official_app mode"
+);
+assert.equal(
   await runner.getChapterCacheBufferDurationMs(),
   5 * 60 * 1000,
   "invalidatePreferencesCache() must clear cached chapter_cache_buffer so ObjectStore update takes effect immediately"
@@ -1517,6 +1568,10 @@ await runner.onFormSubmitted("atsu_settings", {
   chapter_cache_buffer: "5m",
   atsu_pref_image_format: "webp",
 });
+assert.ok(
+  !runner.getConfiguration().useClientForImageRequests,
+  "Restoring mobile_safari must keep getConfiguration().useClientForImageRequests omitted or false"
+);
 console.log(
   "PASS: getChapterPages() produces CDN-routed URLs and honors chapter_cache_buffer (off, 5m, 15m) with immediate invalidation."
 );
@@ -1616,6 +1671,10 @@ assert.equal(originalModePages[0].context?.imageFormat, "original");
 // Verify invalidatePreferencesCache() resets non-default in-memory prefs (imageFormat) back to defaults when store is empty
 memoryStore.clear();
 runner.invalidatePreferencesCache();
+assert.ok(
+  !runner.getConfiguration().useClientForImageRequests,
+  "invalidatePreferencesCache() must reset getConfiguration().useClientForImageRequests back to default false/omitted"
+);
 assert.equal(
   await runner.api.configureImageRequest(avifUrl).then((r) => r.headers?.Accept),
   "image/webp,image/apng,image/*,*/*;q=0.8",
@@ -2696,7 +2755,7 @@ assert.ok(
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist in dist/sources.json");
-assert.equal(atsuManifest.version, 2.9);
+assert.equal(atsuManifest.version, 3.0);
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
 assert.equal(atsuManifest.environment, "jsc");

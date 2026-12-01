@@ -831,7 +831,7 @@ var SourcePackage = (() => {
       exports.getApiHeadersForMode = getApiHeadersForMode;
       exports.SOURCE_ID = "moe.atsu";
       exports.SOURCE_NAME = "Atsumaru";
-      exports.SOURCE_VERSION = 2.9;
+      exports.SOURCE_VERSION = 3;
       exports.BASE_URL = "https://atsu.moe";
       exports.API_BASE = "https://atsu.moe/api";
       exports.SEARCH_ENDPOINT = `${exports.BASE_URL}/collections/manga/documents/search`;
@@ -1192,6 +1192,7 @@ var SourcePackage = (() => {
       exports.getUserPreferences = getUserPreferences;
       exports.getImageFormatPreference = getImageFormatPreference;
       exports.getConnectionBrowsingMode = getConnectionBrowsingMode;
+      exports.getCachedConnectionBrowsingMode = getCachedConnectionBrowsingMode;
       exports.getChapterCacheBuffer = getChapterCacheBuffer;
       exports.getChapterCacheBufferDurationMs = getChapterCacheBufferDurationMs;
       exports.getShowNsfwPreference = getShowNsfwPreference;
@@ -1530,6 +1531,13 @@ var SourcePackage = (() => {
       async function getConnectionBrowsingMode() {
         var _a;
         return (_a = (await getUserPreferences()).connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE;
+      }
+      function getCachedConnectionBrowsingMode() {
+        var _a;
+        if (!isHydrated && !inflightHydration) {
+          void getUserPreferences();
+        }
+        return (0, constants_js_1.normalizeConnectionBrowsingMode)((_a = memoryPreferences.connectionBrowsingMode) != null ? _a : constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE);
       }
       async function getChapterCacheBuffer() {
         var _a;
@@ -3913,6 +3921,12 @@ var SourcePackage = (() => {
         cloudflareResolutionURL: constants_js_1.CLOUDFLARE_FALLBACK_URL,
         standardHeaders: constants_js_1.STANDARD_HEADERS
       });
+      var OFFICIAL_APP_CONFIGURATION = Object.freeze({
+        imageReferer: constants_js_1.REFERER_URL,
+        cloudflareResolutionURL: constants_js_1.CLOUDFLARE_FALLBACK_URL,
+        standardHeaders: constants_js_1.OFFICIAL_APP_IMAGE_HEADERS,
+        useClientForImageRequests: true
+      });
       var SPOTLIGHT_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.POPULAR_DAILY }, "Spotlight & Trending");
       var HOT_UPDATES_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.HOT_UPDATES }, "Hot Updates");
       var LATEST_UPDATES_DESTINATION = (0, toolchain_1.ItemListDestination)({ key: DIRECTORY_FEED_KEYS.LATEST }, "Latest Updates");
@@ -4152,12 +4166,14 @@ var SourcePackage = (() => {
           __publicField(this, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
           __publicField(this, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
           this.api = api instanceof api_js_1.AtsuApiClient ? api : new api_js_1.AtsuApiClient();
+          void (0, preferences_js_1.getUserPreferences)();
         }
         /**
-         * Provides source-level configuration including imageReferer, cloudflareResolutionURL, and standardHeaders.
+         * Provides source-level configuration including imageReferer, cloudflareResolutionURL,
+         * standardHeaders, and mode-scoped useClientForImageRequests for Official App mode.
          */
         getConfiguration() {
-          return STATIC_CONFIGURATION;
+          return (0, preferences_js_1.getCachedConnectionBrowsingMode)() === "official_app" ? OFFICIAL_APP_CONFIGURATION : STATIC_CONFIGURATION;
         }
         /**
          * Intercepts outgoing image requests to dynamically inject headers for the active Connection / Browsing Mode.
@@ -4359,7 +4375,7 @@ var SourcePackage = (() => {
       var Target = _Target;
       exports.default = Target;
       exports.Target = Target;
-      Target.info.version = 2.9;
+      Target.info.version = 3;
       var api_js_2 = require_api();
       Object.defineProperty(exports, "getItemEffectiveFormat", { enumerable: true, get: function() {
         return api_js_2.getItemEffectiveFormat;
@@ -4398,7 +4414,7 @@ var SourcePackage = (() => {
       var runtime = require_runtime();
       var sourceModule = require_moe();
       var cls = runtime.resolveDefaultExport(sourceModule);
-      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 2.9, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
+      exports.SourceMetadata = { "id": "moe.atsu", "name": "Atsumaru", "version": 3, "website": "https://atsu.moe", "rating": 1, "thumbnail": "https://atsu.moe/favicon.ico", "languages": ["en"] };
       exports.SourceConfiguration = null;
       exports.bootstrap = function bootstrap() {
         var args = null;
