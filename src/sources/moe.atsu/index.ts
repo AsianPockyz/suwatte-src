@@ -680,7 +680,7 @@ export default class Target
   }
 }
 
-Target.info.version = 3.0;
+Target.info.version = SOURCE_VERSION;
 
 export {
   getItemEffectiveFormat,

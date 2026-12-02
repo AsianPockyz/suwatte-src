@@ -73,6 +73,12 @@ const DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
 const DEFAULT_SCANLATOR_ID = "atsu-unassigned";
 const DEFAULT_SCANLATOR_NAME = "Atsumaru";
 
+const TYPESENSE_QUERY_BY = "title,englishTitle,otherNames,authors,acronyms";
+const TYPESENSE_QUERY_BY_WEIGHTS = "4,4,3,2,1";
+const TYPESENSE_NUM_TYPOS = "2,2,2,1,0";
+const TYPESENSE_INCLUDE_FIELDS =
+  "id,title,englishTitle,image,poster,posterSmall,posterMedium,smallImage,mediumImage,largeImage,type,medium,status,isAdult,mbContentRating,mbRating,avgRating,views,popularity,genreIds,tagIds";
+
 /**
  * Feeds whose ordering the search index can't express (it has no updated-at or
  * bookmark field) come from the site's own home endpoints instead.
@@ -180,6 +186,7 @@ function resolveHomeEndpoint(params: ExploreParams): string | undefined {
     !!params.genres?.exclude.length ||
     !!params.tags?.include.length ||
     !!params.tags?.exclude.length ||
+    (!!params.format && params.format !== "all") ||
     (!!params.status && params.status !== "all");
   if (hasFilters) return undefined;
 
@@ -883,7 +890,8 @@ function hasBlacklistedIdOrTag(
 export function isMangaAllowedWithContext(
   manga: AtsuMangaSummary,
   ctx: CompiledFilterContext,
-  allowNsfwOverride = false
+  allowNsfwOverride = false,
+  allowedFormatsOverride?: ReadonlySet<string> | null
 ): boolean {
   // 1. Early-exit on scalar maturity rating checks (O(1) property access) before iterating tag arrays
   if (!allowNsfwOverride) {
@@ -908,10 +916,14 @@ export function isMangaAllowedWithContext(
     }
   }
 
-  // 2. Early-exit on format/medium check in O(1) via Set lookup
-  if (ctx.allowedFormatsSet.size > 0) {
+  // 2. Early-exit on format/medium check in O(1) via Set lookup (manual override takes precedence)
+  const effectiveAllowedFormats =
+    allowedFormatsOverride && allowedFormatsOverride.size > 0
+      ? allowedFormatsOverride
+      : ctx.allowedFormatsSet;
+  if (effectiveAllowedFormats.size > 0) {
     const effectiveFormat = getItemEffectiveFormat(manga);
-    if (!ctx.allowedFormatsSet.has(effectiveFormat)) {
+    if (!effectiveAllowedFormats.has(effectiveFormat)) {
       return false;
     }
   }
@@ -1585,6 +1597,155 @@ function cloneChapterPages(pages: readonly ChapterPage[]): ChapterPage[] {
   return cloned;
 }
 
+function formatTypesenseExclusionClause(
+  field: string,
+  tokens: readonly string[]
+): string | undefined {
+  if (tokens.length === 0) return undefined;
+  if (tokens.length === 1) return `${field}:!=${tokens[0]}`;
+  return `${field}:![${tokens.join(",")}]`;
+}
+
+function extractServerErrorDetail(data: unknown): string | undefined {
+  if (typeof data === "string") {
+    const trimmed = data.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.charCodeAt(0) === 123) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (parsed && typeof parsed === "object") {
+          const record = parsed as Record<string, unknown>;
+          const msg =
+            typeof record.message === "string"
+              ? record.message.trim()
+              : typeof record.error === "string"
+                ? record.error.trim()
+                : "";
+          if (msg) return msg;
+        }
+      } catch {
+        // Fallback to raw text snippet below
+      }
+    }
+    return trimmed.charCodeAt(0) === 60 ? undefined : trimmed.slice(0, 200);
+  }
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    const msg =
+      typeof record.message === "string"
+        ? record.message.trim()
+        : typeof record.error === "string"
+          ? record.error.trim()
+          : "";
+    if (msg) return msg;
+  }
+  return undefined;
+}
+
+const BAD_REQUEST_ERROR_REGEX = /\b400\b|bad request/i;
+
+function isBadRequestError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return typeof error === "string" && BAD_REQUEST_ERROR_REGEX.test(error);
+  }
+  const errObj = error as {
+    status?: unknown;
+    message?: unknown;
+    response?: { status?: unknown };
+    res?: { status?: unknown };
+  };
+  if (
+    errObj.status === 400 ||
+    errObj.response?.status === 400 ||
+    errObj.res?.status === 400
+  ) {
+    return true;
+  }
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof errObj.message === "string"
+        ? errObj.message
+        : String(error);
+  return BAD_REQUEST_ERROR_REGEX.test(message);
+}
+
+function matchesManualFiltersClientSide(
+  doc: AtsuMangaSummary,
+  params: ExploreParams
+): boolean {
+  if (params.status && params.status !== "all") {
+    const allowedStatuses = new Set<string>();
+    const parts = params.status.split(",");
+    for (let i = 0, len = parts.length; i < len; i++) {
+      const part = parts[i]?.trim().toLowerCase();
+      if (part) allowedStatuses.add(part);
+    }
+    if (allowedStatuses.size > 0) {
+      const docStatus = doc.status?.trim().toLowerCase() ?? "";
+      if (!allowedStatuses.has(docStatus)) {
+        return false;
+      }
+    }
+  }
+
+  if (params.genres?.include.length) {
+    for (let i = 0, len = params.genres.include.length; i < len; i++) {
+      const inc = params.genres.include[i];
+      if (!inc) continue;
+      if (
+        !hasBlacklistedIdOrTag(
+          buildExclusionSet([inc], GENRE_LOOKUP),
+          doc.genreIds,
+          doc.genres
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+  if (params.genres?.exclude.length) {
+    if (
+      hasBlacklistedIdOrTag(
+        buildExclusionSet(params.genres.exclude, GENRE_LOOKUP),
+        doc.genreIds,
+        doc.genres
+      )
+    ) {
+      return false;
+    }
+  }
+
+  if (params.tags?.include.length) {
+    for (let i = 0, len = params.tags.include.length; i < len; i++) {
+      const inc = params.tags.include[i];
+      if (!inc) continue;
+      if (
+        !hasBlacklistedIdOrTag(
+          buildExclusionSet([inc], THEME_LOOKUP),
+          doc.tagIds,
+          doc.tags
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+  if (params.tags?.exclude.length) {
+    if (
+      hasBlacklistedIdOrTag(
+        buildExclusionSet(params.tags.exclude, THEME_LOOKUP),
+        doc.tagIds,
+        doc.tags
+      )
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export class AtsuApiClient {
   public readonly client: NetworkClient;
   private readonly mangaCache = new Map<string, CachedMangaBundle>();
@@ -1674,7 +1835,20 @@ export class AtsuApiClient {
       if (isChallenge) {
         throw new CloudflareError(CLOUDFLARE_FALLBACK_URL);
       }
-      throw new Error(`Network request failed for ${url}: ${message}`);
+      const serverDetail = extractServerErrorDetail(
+        attached?.data ?? (error as { data?: unknown } | null)?.data
+      );
+      const detailSuffix =
+        serverDetail && !message.includes(serverDetail)
+          ? ` (${serverDetail})`
+          : "";
+      const wrappedError = new Error(
+        `Network request failed for ${url}: ${message}${detailSuffix}`
+      ) as Error & { status?: number };
+      if (typeof attached?.status === "number") {
+        wrappedError.status = attached.status;
+      }
+      throw wrappedError;
     }
 
     if (isCloudflareBlocked(response)) {
@@ -1682,9 +1856,14 @@ export class AtsuApiClient {
     }
 
     if (response.status < 200 || response.status >= 300) {
-      throw new Error(
-        `Atsumaru API returned HTTP ${response.status} for ${url}`
-      );
+      const serverDetail = extractServerErrorDetail(response.data);
+      const statusError = new Error(
+        `Atsumaru API returned HTTP ${response.status} for ${url}${
+          serverDetail ? `: ${serverDetail}` : ""
+        }`
+      ) as Error & { status?: number };
+      statusError.status = response.status;
+      throw statusError;
     }
 
     if (!response.data || typeof response.data !== "string") {
@@ -1762,7 +1941,7 @@ export class AtsuApiClient {
       clauses.push("medium:=[`Novel`]");
     } else if (!formatSpecs.hasNovel && formatSpecs.hasComic) {
       // ONLY Comics: exclude Novel medium and restrict type to selected comic origins
-      clauses.push("medium:!=[`Novel`]");
+      clauses.push("medium:!=`Novel`");
       if (formatSpecs.typesenseTypeTokens.length > 0) {
         clauses.push(`type:=[${formatSpecs.typesenseTypeTokens.join(",")}]`);
       }
@@ -1787,18 +1966,29 @@ export class AtsuApiClient {
       clauses.push("isAdult:=false");
     }
 
-    const mbRatings: string[] = [];
-    if (ctx.allowsSafe) mbRatings.push("`Safe`");
-    if (ctx.allowsSuggestive) mbRatings.push("`Suggestive`");
-    if (ctx.allowsErotica) mbRatings.push("`Erotica`");
-    if (ctx.allowsAdult) mbRatings.push("`Pornographic`");
+    const disallowedRatings: string[] = [];
+    if (!ctx.allowsSafe) disallowedRatings.push("`Safe`");
+    if (!ctx.allowsSuggestive) disallowedRatings.push("`Suggestive`");
+    if (!ctx.allowsErotica) disallowedRatings.push("`Erotica`");
+    if (!ctx.allowsAdult) {
+      disallowedRatings.push("`Pornographic`", "`Adult`");
+    }
 
-    if (mbRatings.length > 0) {
-      clauses.push(
-        `(mbContentRating:=[${mbRatings.join(",")}] || mbContentRating:!=*)`
-      );
-    } else {
+    if (
+      !ctx.allowsSafe &&
+      !ctx.allowsSuggestive &&
+      !ctx.allowsErotica &&
+      !ctx.allowsAdult
+    ) {
       clauses.push("mbContentRating:=[`none`]");
+    } else {
+      const ratingClause = formatTypesenseExclusionClause(
+        "mbContentRating",
+        disallowedRatings
+      );
+      if (ratingClause) {
+        clauses.push(ratingClause);
+      }
     }
 
     if (params.status && params.status !== "all") {
@@ -1834,7 +2024,13 @@ export class AtsuApiClient {
       for (const id of excludedGenres) {
         formatted.push(`\`${id}\``);
       }
-      clauses.push(`genreIds:!=[${formatted.join(",")}]`);
+      const genreExclusion = formatTypesenseExclusionClause(
+        "genreIds",
+        formatted
+      );
+      if (genreExclusion) {
+        clauses.push(genreExclusion);
+      }
     }
 
     const includedTags = new Set<string>(params.tags?.include ?? []);
@@ -1854,7 +2050,10 @@ export class AtsuApiClient {
       for (const id of excludedTags) {
         formatted.push(`\`${id}\``);
       }
-      clauses.push(`tagIds:!=[${formatted.join(",")}]`);
+      const tagExclusion = formatTypesenseExclusionClause("tagIds", formatted);
+      if (tagExclusion) {
+        clauses.push(tagExclusion);
+      }
     }
 
     return clauses.join(" && ");
@@ -1918,6 +2117,57 @@ export class AtsuApiClient {
     }
   }
 
+  private mapTypesenseSearchResponse(
+    response: AtsuSearchResponse | undefined,
+    params: ExploreParams,
+    prefs: AtsuUserPreferences,
+    formatSpecs: ActiveFormatSpecs,
+    page: number,
+    perPage: number,
+    isSearchNsfwOverride: boolean,
+    applyManualFiltersClientSide = false
+  ): PagedItemList {
+    const hits = Array.isArray(response?.hits) ? response.hits : [];
+    const ctx = compileFilterContext(prefs, isSearchNsfwOverride);
+    const imageFormat = prefs.imageFormat;
+    const overrideFormatSet = formatSpecs.overrideFormatSet;
+    const items: Item[] = [];
+
+    // Single-pass extraction, early-exit O(1) Set filtering, and Item mapping
+    for (let i = 0, len = hits.length; i < len; i++) {
+      const doc = hits[i]?.document;
+      if (!doc || !doc.id) continue;
+      if (
+        !isMangaAllowedWithContext(
+          doc,
+          ctx,
+          isSearchNsfwOverride,
+          overrideFormatSet
+        )
+      ) {
+        continue;
+      }
+      if (
+        applyManualFiltersClientSide &&
+        !matchesManualFiltersClientSide(doc, params)
+      ) {
+        continue;
+      }
+      items.push(mapSummaryToItem(doc, imageFormat));
+    }
+
+    const total =
+      typeof response?.found === "number" ? response.found : items.length;
+    const effectivePerPage = response?.request_params?.per_page ?? perPage;
+    const isLastPage = hits.length === 0 || page * effectivePerPage >= total;
+
+    return {
+      items,
+      total,
+      isLastPage,
+    };
+  }
+
   /**
    * Queries Atsu.moe's catalog with support for text search, tri-state genre/tag filters,
    * format/status filters, sorting, and pagination.
@@ -1955,22 +2205,22 @@ export class AtsuApiClient {
     const queryText = params.query?.trim() || "*";
     const filterBy = this.buildTypesenseFilterBy(params, prefs, formatSpecs);
     const sortBy = this.buildTypesenseSortBy(params);
-    const overrideFormatSet = formatSpecs.overrideFormatSet;
 
     const searchParams: Record<string, string | number | boolean | undefined> =
       {
         q: queryText,
         page,
         per_page: perPage,
-        filter_by: filterBy,
-        include_fields:
-          "id,title,englishTitle,image,poster,smallImage,mediumImage,largeImage,type,medium,status,isAdult,mbContentRating,mbRating,avgRating,views,popularity,genreIds,tagIds",
+        include_fields: TYPESENSE_INCLUDE_FIELDS,
       };
+    if (filterBy.trim().length > 0) {
+      searchParams.filter_by = filterBy;
+    }
 
     if (queryText !== "*") {
-      searchParams.query_by = "title,englishTitle,otherNames,authors,acronyms";
-      searchParams.query_by_weights = "4,4,3,2,1";
-      searchParams.num_typos = "4,4,3,2,1";
+      searchParams.query_by = TYPESENSE_QUERY_BY;
+      searchParams.query_by_weights = TYPESENSE_QUERY_BY_WEIGHTS;
+      searchParams.num_typos = TYPESENSE_NUM_TYPOS;
       searchParams.sort_by = params.sortBy
         ? `${sortBy},_text_match:desc`
         : "_text_match:desc,trending:desc";
@@ -1983,39 +2233,15 @@ export class AtsuApiClient {
         SEARCH_ENDPOINT,
         searchParams
       );
-
-      const hits = Array.isArray(response?.hits) ? response.hits : [];
-      const ctx = compileFilterContext(prefs, isSearchNsfwOverride);
-      const imageFormat = prefs.imageFormat;
-      const items: Item[] = [];
-
-      // Single-pass extraction, early-exit O(1) Set filtering, and Item mapping
-      for (let i = 0, len = hits.length; i < len; i++) {
-        const doc = hits[i]?.document;
-        if (!doc || !doc.id) continue;
-        if (!isMangaAllowedWithContext(doc, ctx, isSearchNsfwOverride)) {
-          continue;
-        }
-        if (overrideFormatSet) {
-          const itemFormat = getItemEffectiveFormat(doc);
-          if (!overrideFormatSet.has(itemFormat)) {
-            continue;
-          }
-        }
-        items.push(mapSummaryToItem(doc, imageFormat));
-      }
-
-      const total =
-        typeof response?.found === "number" ? response.found : items.length;
-      const effectivePerPage = response?.request_params?.per_page ?? perPage;
-      const isLastPage =
-        hits.length === 0 || page * effectivePerPage >= total;
-
-      return {
-        items,
-        total,
-        isLastPage,
-      };
+      return this.mapTypesenseSearchResponse(
+        response,
+        params,
+        prefs,
+        formatSpecs,
+        page,
+        perPage,
+        isSearchNsfwOverride
+      );
     } catch (error) {
       if (error instanceof CloudflareError) {
         throw error;
@@ -2033,6 +2259,27 @@ export class AtsuApiClient {
           formatSpecs.apiTypesParam,
           formatSpecs.apiMediumsParam,
           resolvedTimeframe
+        );
+      }
+      if (isBadRequestError(error)) {
+        const fallbackResponse = await this.getJson<AtsuSearchResponse>(
+          SEARCH_ENDPOINT,
+          {
+            q: queryText,
+            query_by: TYPESENSE_QUERY_BY,
+            page,
+            per_page: perPage,
+          }
+        );
+        return this.mapTypesenseSearchResponse(
+          fallbackResponse,
+          params,
+          prefs,
+          formatSpecs,
+          page,
+          perPage,
+          isSearchNsfwOverride,
+          true
         );
       }
       throw error;

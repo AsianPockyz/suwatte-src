@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== Isolated JavaScriptCore Sandbox Test (Version 3.0) ===");
+console.log("=== Isolated JavaScriptCore Sandbox Test (Version 3.1) ===");
 
 // 1. Read the compiled production bundle
 const sttPath = path.resolve("./dist/sources/moe.atsu.stt");
@@ -38,6 +38,8 @@ let objectStoreQueryCount = 0;
 let lastApiRequestHeaders = null;
 let readChapterFetchCount = 0;
 let onReadChapterInflight = null;
+const recordedAtsuSearchRequests = [];
+let atsuSearchMockMode = "ok";
 
 const sampleItems = [
   {
@@ -463,6 +465,36 @@ class MockNetworkClient {
     }
 
     if (url.includes("/collections/manga/documents/search")) {
+      const recordedParams = { ...(config?.params ?? {}) };
+      recordedAtsuSearchRequests.push({
+        url,
+        params: recordedParams,
+      });
+
+      if (atsuSearchMockMode === "reject_400_once") {
+        atsuSearchMockMode = "ok";
+        const err = new Error("Bad Request");
+        err.response = {
+          status: 400,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            message:
+              "Error with filter field `mbContentRating`: Filter value cannot be empty.",
+          }),
+        };
+        throw err;
+      }
+
+      if (atsuSearchMockMode === "status_400_always") {
+        return {
+          status: 400,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            message: "Simulated Typesense schema error",
+          }),
+        };
+      }
+
       return {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -569,14 +601,14 @@ const metadata = SourcePackage.SourceMetadata;
 SourceInfoSchema.parse(metadata);
 assert.equal(metadata.id, "moe.atsu", "Source ID must be moe.atsu");
 assert.equal(metadata.name, "Atsumaru", "Source name must be Atsumaru");
-assert.equal(metadata.version, 3.0, "Source version must be 3.0");
+assert.equal(metadata.version, 3.1, "Source version must be 3.1");
 assert.equal(
   metadata.minSupportedAppVersion,
   undefined,
   "minSupportedAppVersion must not block install"
 );
 console.log(
-  "PASS: SourceMetadata adheres to SourceInfoSchema with version 3.0."
+  "PASS: SourceMetadata adheres to SourceInfoSchema with version 3.1."
 );
 
 // 5. Bootstrap runner instance
@@ -587,8 +619,8 @@ assert.ok(
 );
 assert.equal(
   runner.info.version,
-  3.0,
-  "Runner instance info.version must be 3.0"
+  3.1,
+  "Runner instance info.version must be 3.1"
 );
 console.log("PASS: runner instantiated via SourcePackage.bootstrap().");
 
@@ -1792,6 +1824,205 @@ console.log(
   "PASS: Deep linking (/manga/ & /novel/), dual-route novel getContent/getChapters, and getChapterText() pass schema validation."
 );
 
+// 14c. Verify Atsumaru Typesense Search Query Construction, Operators, Fallback, and Manual Format Override
+recordedAtsuSearchRequests.length = 0;
+atsuSearchMockMode = "ok";
+memoryStore.clear();
+await runner.onFormSubmitted("atsu_settings", {
+  atsu_pref_content_ratings: {
+    include: ["Safe", "Suggestive"],
+    exclude: [],
+  },
+  atsu_pref_excluded_genres: { include: [], exclude: [] },
+  atsu_pref_excluded_tags: { include: [], exclude: [] },
+  atsu_pref_enabled_formats: {
+    include: ["Manga", "Manhwa", "Manhua"],
+    exclude: [],
+  },
+});
+
+const defaultTextSearchRes = await runner.getSearchResults({ query: "solo" }, 1);
+PagedItemListSchema.parse(defaultTextSearchRes);
+assert.equal(recordedAtsuSearchRequests.length, 1);
+const defaultSearchReq = recordedAtsuSearchRequests[0].params;
+assert.equal(defaultSearchReq.q, "solo");
+assert.equal(
+  defaultSearchReq.query_by,
+  "title,englishTitle,otherNames,authors,acronyms"
+);
+const queryByFields = String(defaultSearchReq.query_by).split(",");
+const numTyposValues = String(defaultSearchReq.num_typos)
+  .split(",")
+  .map((v) => Number(v));
+assert.equal(
+  numTyposValues.length,
+  queryByFields.length,
+  "num_typos must match query_by field count"
+);
+assert.ok(
+  numTyposValues.every((n) => Number.isInteger(n) && n >= 0 && n <= 2),
+  `Every num_typos entry must be an integer <= 2, got ${defaultSearchReq.num_typos}`
+);
+assert.ok(
+  !String(defaultSearchReq.filter_by).includes("!=*"),
+  `filter_by must never include invalid '!=*' wildcard: ${defaultSearchReq.filter_by}`
+);
+assert.ok(
+  !String(defaultSearchReq.filter_by).includes(":!=["),
+  `filter_by must never include invalid ':!=[' syntax: ${defaultSearchReq.filter_by}`
+);
+assert.ok(
+  String(defaultSearchReq.filter_by).includes("medium:!=`Novel`"),
+  `Default comic-only search must exclude Novel via medium:!=\`Novel\`: ${defaultSearchReq.filter_by}`
+);
+assert.ok(
+  String(defaultSearchReq.filter_by).includes(
+    "mbContentRating:![`Erotica`,`Pornographic`,`Adult`]"
+  ),
+  `Default ratings must exclude Erotica/Pornographic/Adult via :![...]: ${defaultSearchReq.filter_by}`
+);
+assert.ok(
+  String(defaultSearchReq.include_fields).includes("posterSmall") &&
+    String(defaultSearchReq.include_fields).includes("posterMedium"),
+  "include_fields must include posterSmall and posterMedium"
+);
+
+// All ratings enabled + includeNsfw: true must omit mbContentRating/isAdult exclusions and never emit !=*
+recordedAtsuSearchRequests.length = 0;
+await runner.onFormSubmitted("atsu_settings", {
+  atsu_pref_content_ratings: {
+    include: ["Safe", "Suggestive", "Erotica", "Adult"],
+    exclude: [],
+  },
+});
+await runner.getSearchResults(
+  { query: "solo", filters: { nsfw: true } },
+  1
+);
+const allRatingsFilterBy = String(recordedAtsuSearchRequests[0].params.filter_by);
+assert.ok(!allRatingsFilterBy.includes("!=*"));
+assert.ok(!allRatingsFilterBy.includes("mbContentRating"));
+assert.ok(!allRatingsFilterBy.includes("isAdult:=false"));
+
+// Single vs multi genre/tag exclusion operators (:!= vs :![...])
+recordedAtsuSearchRequests.length = 0;
+await runner.onFormSubmitted("atsu_settings", {
+  atsu_pref_content_ratings: {
+    include: ["Safe", "Suggestive"],
+    exclude: [],
+  },
+  atsu_pref_excluded_genres: { include: ["44"], exclude: [] },
+  atsu_pref_excluded_tags: { include: ["20"], exclude: [] },
+});
+await runner.getSearchResults({ query: "solo" }, 1);
+const singleExclFilterBy = String(recordedAtsuSearchRequests[0].params.filter_by);
+assert.ok(!singleExclFilterBy.includes(":!=["));
+assert.ok(singleExclFilterBy.includes("genreIds:!=`44`"));
+assert.ok(singleExclFilterBy.includes("tagIds:!=`20`"));
+
+recordedAtsuSearchRequests.length = 0;
+await runner.getSearchResults(
+  {
+    query: "solo",
+    filters: {
+      genres: { include: [], exclude: ["46"] },
+      tags: { include: [], exclude: ["232"] },
+    },
+  },
+  1
+);
+const multiExclFilterBy = String(recordedAtsuSearchRequests[0].params.filter_by);
+assert.ok(!multiExclFilterBy.includes(":!=["));
+assert.ok(multiExclFilterBy.includes("genreIds:![`44`,`46`]"));
+assert.ok(multiExclFilterBy.includes("tagIds:![`20`,`232`]"));
+
+// Manual format filter override (Novel chosen in search filters while Novel is disabled in preferences)
+recordedAtsuSearchRequests.length = 0;
+await runner.onFormSubmitted("atsu_settings", {
+  atsu_pref_excluded_genres: { include: [], exclude: [] },
+  atsu_pref_excluded_tags: { include: [], exclude: [] },
+  atsu_pref_enabled_formats: {
+    include: ["Manga", "Manhwa", "Manhua"],
+    exclude: [],
+  },
+});
+const manualNovelSearchRes = await runner.getSearchResults(
+  { query: "solo", filters: { format: "Novel" } },
+  1
+);
+PagedItemListSchema.parse(manualNovelSearchRes);
+const manualNovelFilterBy = String(recordedAtsuSearchRequests[0].params.filter_by);
+assert.ok(manualNovelFilterBy.includes("medium:=[`Novel`]"));
+assert.ok(!manualNovelFilterBy.includes("medium:!=`Novel`"));
+assert.equal(
+  manualNovelSearchRes.items.length,
+  4,
+  "Manual format='Novel' filter must override saved enabledFormats and return all 4 novels"
+);
+assert.ok(
+  manualNovelSearchRes.items.every((item) => item.webUrl.includes("/novel/")),
+  "All items returned under manual format='Novel' must be novels"
+);
+
+// Resilient 400 fallback for text search + client-side manual filter enforcement
+recordedAtsuSearchRequests.length = 0;
+atsuSearchMockMode = "reject_400_once";
+const fallbackSearchRes = await runner.getSearchResults(
+  { query: "solo", filters: { format: "Novel" } },
+  1
+);
+PagedItemListSchema.parse(fallbackSearchRes);
+assert.equal(
+  recordedAtsuSearchRequests.length,
+  2,
+  "400 on initial text search must trigger exactly one minimal fallback search"
+);
+const fallbackParams = recordedAtsuSearchRequests[1].params;
+assert.equal(fallbackParams.q, "solo");
+assert.equal(
+  fallbackParams.query_by,
+  "title,englishTitle,otherNames,authors,acronyms"
+);
+assert.equal(fallbackParams.page, 1);
+assert.equal(fallbackParams.per_page, 40);
+assert.equal(fallbackParams.filter_by, undefined);
+assert.equal(fallbackParams.sort_by, undefined);
+assert.equal(
+  fallbackSearchRes.items.length,
+  4,
+  "Fallback text search must still enforce manual format='Novel' client-side"
+);
+
+// Preserve Typesense server error message when fallback also fails with 400
+atsuSearchMockMode = "status_400_always";
+await assert.rejects(
+  () => runner.getSearchResults({ query: "solo" }, 1),
+  (err) =>
+    err instanceof Error &&
+    err.message.includes("Simulated Typesense schema error"),
+  "4xx/400 errors must surface server response message details"
+);
+atsuSearchMockMode = "ok";
+memoryStore.clear();
+await runner.onFormSubmitted("atsu_settings", {
+  connection_browsing_mode: "mobile_safari",
+  chapter_cache_buffer: "5m",
+  atsu_pref_image_format: "webp",
+  atsu_pref_content_ratings: {
+    include: ["Safe", "Suggestive"],
+    exclude: [],
+  },
+  atsu_pref_excluded_genres: { include: [], exclude: [] },
+  atsu_pref_excluded_tags: { include: [], exclude: [] },
+  atsu_pref_enabled_formats: {
+    include: ["Manga", "Manhwa", "Manhua"],
+    exclude: [],
+  },
+});
+console.log(
+  "PASS: Atsumaru Typesense search parameters, operators, 400 fallback, error detail preservation, and manual format override verified."
+);
+
 // 15. Performance Benchmark: Filtering a simulated array of 100 items (v2.0 legacy vs v2.1 optimized)
 const simulated100Items = Array.from({ length: 100 }, (_, i) => {
   const ratings = ["Safe", "Suggestive", "Erotica", "Pornographic"];
@@ -2755,7 +2986,7 @@ assert.ok(
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist in dist/sources.json");
-assert.equal(atsuManifest.version, 3.0);
+assert.equal(atsuManifest.version, 3.1);
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
 assert.equal(atsuManifest.environment, "jsc");
