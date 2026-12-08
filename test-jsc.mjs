@@ -19,7 +19,7 @@ import {
   UIFormSchema,
 } from "./node_modules/@suwatte/toolchain/dist/validate/index.js";
 
-console.log("=== Isolated JavaScriptCore Sandbox Test (Version 3.1) ===");
+console.log("=== Isolated JavaScriptCore Sandbox Test (Version 3.2) ===");
 
 // 1. Read the compiled production bundle
 const sttPath = path.resolve("./dist/sources/moe.atsu.stt");
@@ -37,7 +37,6 @@ const memoryStore = new Map();
 let objectStoreQueryCount = 0;
 let lastApiRequestHeaders = null;
 let readChapterFetchCount = 0;
-let onReadChapterInflight = null;
 const recordedAtsuSearchRequests = [];
 let atsuSearchMockMode = "ok";
 
@@ -391,12 +390,7 @@ class MockNetworkClient {
           }),
         };
       }
-      if (chapterId === "ch-inflight-race") {
-        if (typeof onReadChapterInflight === "function") {
-          const hook = onReadChapterInflight;
-          onReadChapterInflight = null;
-          hook();
-        }
+      if (chapterId === "ch-numeric-lex") {
         return {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -404,7 +398,86 @@ class MockNetworkClient {
             readChapter: {
               id: chapterId,
               number: 1,
-              pages: [{ id: "p1", image: "pages/race/001.webp", number: 1 }],
+              pages: [
+                { id: "p0", image: "pages/lex/0.webp", number: 1 },
+                { id: "p1", image: "pages/lex/1.webp", number: 2 },
+                { id: "p10", image: "pages/lex/10.webp", number: 3 },
+                { id: "p2", image: "pages/lex/2.webp", number: 4 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-numeric-padded") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                { id: "p10", image: "pages/pad/010.webp?v=2", number: 1 },
+                { id: "p2", image: "pages/pad/02.webp#top", number: 2 },
+                { id: "p1", image: "pages/pad/001.webp", number: 3 },
+                { id: "p0", image: "pages/pad/0.webp", number: 4 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-numeric-dup") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                { id: "p2", image: "pages/dup/2.webp", number: 1 },
+                { id: "p01", image: "pages/dup/01.webp", number: 2 },
+                { id: "p1", image: "pages/dup/1.webp", number: 3 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-numeric-nonnumeric") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                { id: "p10", image: "pages/non/10.webp", number: 1 },
+                { id: "p2", image: "pages/non/2.webp", number: 2 },
+                { id: "pcredits", image: "pages/non/credits.webp", number: 3 },
+                { id: "p1", image: "pages/non/1.webp", number: 4 },
+              ],
+            },
+          }),
+        };
+      }
+      if (chapterId === "ch-numeric-mixed-invalid") {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({
+            readChapter: {
+              id: chapterId,
+              number: 1,
+              pages: [
+                null,
+                { id: "bad-js", image: "javascript:alert(1)", number: 1 },
+                { id: "bad-empty", image: "", number: 2 },
+                { id: "p10", image: "pages/mix/10.webp", number: 3 },
+                { id: "p2", image: "pages/mix/2.webp", number: 4 },
+                { id: "p0", image: "pages/mix/0.webp", number: 5 },
+                { id: "p1", image: "pages/mix/1.webp", number: 6 },
+              ],
             },
           }),
         };
@@ -601,14 +674,14 @@ const metadata = SourcePackage.SourceMetadata;
 SourceInfoSchema.parse(metadata);
 assert.equal(metadata.id, "moe.atsu", "Source ID must be moe.atsu");
 assert.equal(metadata.name, "Atsumaru", "Source name must be Atsumaru");
-assert.equal(metadata.version, 3.1, "Source version must be 3.1");
+assert.equal(metadata.version, 3.2, "Source version must be 3.2");
 assert.equal(
   metadata.minSupportedAppVersion,
   undefined,
   "minSupportedAppVersion must not block install"
 );
 console.log(
-  "PASS: SourceMetadata adheres to SourceInfoSchema with version 3.1."
+  "PASS: SourceMetadata adheres to SourceInfoSchema with version 3.2."
 );
 
 // 5. Bootstrap runner instance
@@ -619,8 +692,8 @@ assert.ok(
 );
 assert.equal(
   runner.info.version,
-  3.1,
-  "Runner instance info.version must be 3.1"
+  3.2,
+  "Runner instance info.version must be 3.2"
 );
 console.log("PASS: runner instantiated via SourcePackage.bootstrap().");
 
@@ -796,12 +869,19 @@ assert.equal(
   "Section 5 header mismatch"
 );
 
-// Verify Section 1 (Reader & Image Settings) has Image Format, Connection / Browsing Mode, AND Chapter Page Cache Buffer
+// Verify Section 1 (Reader & Image Settings) has Image Format, Connection / Browsing Mode, AND Sort by Numeric Filenames (and NO chapter_cache_buffer)
 const readerSectionViews = settingsForm.sections[0].views;
 assert.equal(
   readerSectionViews.length,
   3,
-  "Reader & Image Settings must contain 3 pickers (Image Quality / Format, Connection / Browsing Mode, and Chapter Page Cache Buffer)"
+  "Reader & Image Settings must contain 3 controls (Image Quality / Format, Connection / Browsing Mode, and Sort by Numeric Filenames)"
+);
+const imageFormatView = readerSectionViews.find(
+  (v) => (v.picker?.props?.id ?? v.id) === "atsu_pref_image_format"
+);
+assert.ok(
+  imageFormatView,
+  "getPreferenceMenu() must include atsu_pref_image_format in Reader & Image Settings"
 );
 const browsingModeView = readerSectionViews.find(
   (v) => (v.picker?.props?.id ?? v.id) === "connection_browsing_mode"
@@ -832,37 +912,69 @@ assert.equal(
   "connection_browsing_mode options must match the 4 required profiles"
 );
 
-const cacheBufferView = readerSectionViews.find(
-  (v) => (v.picker?.props?.id ?? v.id) === "chapter_cache_buffer"
+const removedCacheBufferView = readerSectionViews.find(
+  (v) =>
+    (v.picker?.props?.id ?? v.toggle?.props?.id ?? v.id) ===
+    "chapter_cache_buffer"
+);
+assert.equal(
+  removedCacheBufferView,
+  undefined,
+  "chapter_cache_buffer must be removed from Reader & Image Settings"
+);
+assert.equal(
+  runner.getChapterCacheBufferDurationMs,
+  undefined,
+  "runner.getChapterCacheBufferDurationMs must be removed"
+);
+assert.equal(
+  SourcePackage.getChapterCacheBufferDurationMs,
+  undefined,
+  "SourcePackage.getChapterCacheBufferDurationMs must be removed"
+);
+assert.equal(
+  runner.api.clearChapterPageCache,
+  undefined,
+  "runner.api.clearChapterPageCache must be removed"
+);
+
+const sortNumericView = readerSectionViews.find(
+  (v) => (v.toggle?.props?.id ?? v.id) === "sort_by_numeric_filenames"
 );
 assert.ok(
-  cacheBufferView,
-  "getPreferenceMenu() must include chapter_cache_buffer in Reader & Image Settings"
+  sortNumericView,
+  "getPreferenceMenu() must include sort_by_numeric_filenames toggle in Reader & Image Settings"
 );
-const cacheBufferProps = cacheBufferView.picker?.props ?? cacheBufferView;
+const sortNumericProps = sortNumericView.toggle?.props ?? sortNumericView;
 assert.equal(
-  cacheBufferProps.title,
-  "Chapter Page Cache Buffer",
-  "chapter_cache_buffer title mismatch"
-);
-assert.equal(
-  cacheBufferProps.description,
-  "Reuses recently fetched chapter page lists in memory for a short window to avoid duplicate /api/read/chapter requests.",
-  "chapter_cache_buffer description mismatch"
+  sortNumericProps.title,
+  "Sort by Numeric Filenames",
+  "sort_by_numeric_filenames title mismatch"
 );
 assert.equal(
-  cacheBufferProps.defaultValue,
-  "5m",
-  "chapter_cache_buffer default must be 5m"
+  sortNumericProps.type,
+  "toggle",
+  "sort_by_numeric_filenames type must be toggle"
 );
 assert.equal(
-  JSON.stringify(cacheBufferProps.options),
-  JSON.stringify([
-    { id: "off", title: "Off (No Buffer)" },
-    { id: "5m", title: "5 Minutes Buffer (Default)" },
-    { id: "15m", title: "15 Minutes Buffer" },
-  ]),
-  "chapter_cache_buffer options must match off, 5m, 15m"
+  sortNumericProps.defaultValue,
+  false,
+  "sort_by_numeric_filenames defaultValue must be false"
+);
+assert.equal(
+  sortNumericProps.currentValue,
+  false,
+  "sort_by_numeric_filenames currentValue must default to false"
+);
+assert.equal(
+  runner.getCachedSortByNumericFilenames(),
+  false,
+  "getCachedSortByNumericFilenames() must default to false"
+);
+assert.equal(
+  await runner.getSortByNumericFilenames(),
+  false,
+  "getSortByNumericFilenames() must default to false"
 );
 
 // Verify willRequestImage across all 4 Connection / Browsing Mode profiles, imageFormat Accept behavior, and header merging
@@ -1450,13 +1562,8 @@ console.log(
   "PASS: getItemList() successfully resolves all category keys with valid PagedItemListSchema."
 );
 
-// 14. Verify getChapterPages() & Chapter Page Cache Buffer (off, 5m, 15m) + Invalidation
+// 14. Verify getChapterPages() always fetches fresh (no pageCache) & Toggleable Numeric Filename Sorting
 readChapterFetchCount = 0;
-assert.equal(
-  await runner.getChapterCacheBufferDurationMs(),
-  5 * 60 * 1000,
-  "Default chapter_cache_buffer duration must be 5 minutes (300000ms)"
-);
 
 const pages = await runner.getChapterPages("solo-leveling", "ch-100");
 assert.equal(
@@ -1500,83 +1607,151 @@ assert.equal(
   "https://cdn.atsu.moe/static/pages/solo/100/004.webp"
 );
 
-// Second call within 5m TTL should hit in-memory pageCache without another network request
-const cachedPages5m = await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  readChapterFetchCount,
-  1,
-  "Second getChapterPages call within 5m buffer must reuse in-memory cache"
-);
-assert.deepEqual(cachedPages5m, pages, "Cached chapter page list contents must match");
-assert.notEqual(
-  cachedPages5m,
-  pages,
-  "Cached chapter page list must be a cloned array to prevent caller mutation"
-);
-cachedPages5m[0].url = "https://mutated.example/bad.webp";
-const cachedPages5mClean = await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  cachedPages5mClean[0].url,
-  "https://cdn.atsu.moe/static/pages/solo/100/001.webp",
-  "Mutating returned ChapterPage array/object must not corrupt pageCache"
-);
-
-// Direct invalidatePreferencesCache() must clear in-memory chapter page cache immediately
-runner.invalidatePreferencesCache();
-await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  readChapterFetchCount,
-  2,
-  "invalidatePreferencesCache() must immediately clear chapter page cache"
-);
-
-// Test 15m buffer option & immediate invalidation on preference submission
-await runner.onFormSubmitted("atsu_settings", {
-  chapter_cache_buffer: "15m",
-});
-assert.equal(
-  await runner.getChapterCacheBufferDurationMs(),
-  15 * 60 * 1000,
-  "chapter_cache_buffer='15m' must return 15 minutes (900000ms)"
-);
-assert.equal(
-  memoryStore.get("chapter_cache_buffer"),
-  "15m",
-  "chapter_cache_buffer must be persisted to ObjectStore"
-);
-await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  readChapterFetchCount,
-  3,
-  "Changing preference via onFormSubmitted must invalidate chapter page cache"
-);
-await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  readChapterFetchCount,
-  3,
-  "Repeated getChapterPages within 15m buffer must hit in-memory cache"
-);
-
-// Test 'off' buffer option (no buffering)
-await runner.onFormSubmitted("atsu_settings", {
-  chapter_cache_buffer: "off",
-});
-assert.equal(
-  await runner.getChapterCacheBufferDurationMs(),
-  0,
-  "chapter_cache_buffer='off' must return 0ms"
-);
-await runner.getChapterPages("solo-leveling", "ch-100");
-await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(
-  readChapterFetchCount,
-  5,
-  "With chapter_cache_buffer='off', every getChapterPages call must fetch /api/read/chapter"
-);
-
-// Verify invalidatePreferencesCache() also clears cached browsing mode & cache buffer from ObjectStore changes
-memoryStore.set("connection_browsing_mode", "official_app");
+// Consecutive calls must always hit /api/read/chapter fresh (even if stale chapter_cache_buffer exists in ObjectStore)
 memoryStore.set("chapter_cache_buffer", "5m");
+runner.invalidatePreferencesCache();
+const pagesSecondCall = await runner.getChapterPages("solo-leveling", "ch-100");
+const pagesThirdCall = await runner.getChapterPages("solo-leveling", "ch-100");
+assert.equal(
+  readChapterFetchCount,
+  3,
+  "Repeated getChapterPages calls must never replay a cached page buffer"
+);
+assert.deepEqual(pagesSecondCall, pages);
+assert.deepEqual(pagesThirdCall, pages);
+memoryStore.delete("chapter_cache_buffer");
+
+// Numeric filename sorting is OFF by default: lexicographical order is preserved
+assert.equal(runner.getCachedSortByNumericFilenames(), false);
+const lexDefaultPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-lex"
+);
+assert.deepEqual(
+  lexDefaultPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/lex/0.webp",
+    "https://cdn.atsu.moe/static/pages/lex/1.webp",
+    "https://cdn.atsu.moe/static/pages/lex/10.webp",
+    "https://cdn.atsu.moe/static/pages/lex/2.webp",
+  ],
+  "With sort_by_numeric_filenames off by default, page order must remain unchanged"
+);
+
+// Toggle sort_by_numeric_filenames ON
+await runner.onFormSubmitted("atsu_settings", {
+  sort_by_numeric_filenames: true,
+});
+assert.equal(
+  memoryStore.get("sort_by_numeric_filenames"),
+  true,
+  "sort_by_numeric_filenames must be persisted to ObjectStore"
+);
+assert.equal(runner.getCachedSortByNumericFilenames(), true);
+assert.equal(await runner.getSortByNumericFilenames(), true);
+
+const lexSortedPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-lex"
+);
+assert.deepEqual(
+  lexSortedPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/lex/0.webp",
+    "https://cdn.atsu.moe/static/pages/lex/1.webp",
+    "https://cdn.atsu.moe/static/pages/lex/2.webp",
+    "https://cdn.atsu.moe/static/pages/lex/10.webp",
+  ],
+  "With sort_by_numeric_filenames enabled, 0/1/10/2 must sort numerically as 0, 1, 2, 10"
+);
+
+// Padded zeros, query strings, and hash fragments
+const paddedSortedPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-padded"
+);
+assert.deepEqual(
+  paddedSortedPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/pad/0.webp",
+    "https://cdn.atsu.moe/static/pages/pad/001.webp",
+    "https://cdn.atsu.moe/static/pages/pad/02.webp#top",
+    "https://cdn.atsu.moe/static/pages/pad/010.webp?v=2",
+  ],
+  "Numeric sorting must strip query/hash and normalize leading zeros"
+);
+
+// Duplicate numeric values (01 vs 1) must preserve existing order
+const dupUnchangedPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-dup"
+);
+assert.deepEqual(
+  dupUnchangedPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/dup/2.webp",
+    "https://cdn.atsu.moe/static/pages/dup/01.webp",
+    "https://cdn.atsu.moe/static/pages/dup/1.webp",
+  ],
+  "Duplicate normalized numeric filenames (01 and 1) must keep existing order"
+);
+
+// Any non-numeric filename stem must preserve existing order
+const nonNumericUnchangedPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-nonnumeric"
+);
+assert.deepEqual(
+  nonNumericUnchangedPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/non/10.webp",
+    "https://cdn.atsu.moe/static/pages/non/2.webp",
+    "https://cdn.atsu.moe/static/pages/non/credits.webp",
+    "https://cdn.atsu.moe/static/pages/non/1.webp",
+  ],
+  "Chapters containing non-numeric filenames must keep existing order"
+);
+
+// Invalid entries skipped (no favicon.ico), remaining valid numeric pages sorted
+const mixedNumericPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-mixed-invalid"
+);
+assert.deepEqual(
+  mixedNumericPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/mix/0.webp",
+    "https://cdn.atsu.moe/static/pages/mix/1.webp",
+    "https://cdn.atsu.moe/static/pages/mix/2.webp",
+    "https://cdn.atsu.moe/static/pages/mix/10.webp",
+  ],
+  "Invalid page entries must be excluded before numeric filename sorting"
+);
+assert.ok(
+  mixedNumericPages.every((p) => !p.url.includes("favicon.ico")),
+  "Numeric-sorted pages must never contain favicon.ico"
+);
+
+// ch-unordered contains nan.webp and undef.webp -> non-numeric, keeps finite-number-first order
+const unorderedWithSortOn = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-unordered"
+);
+assert.deepEqual(
+  unorderedWithSortOn.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/o/1.webp",
+    "https://cdn.atsu.moe/static/pages/o/2.webp",
+    "https://cdn.atsu.moe/static/pages/o/3.webp",
+    "https://cdn.atsu.moe/static/pages/o/nan.webp",
+    "https://cdn.atsu.moe/static/pages/o/undef.webp",
+  ],
+  "ch-unordered with non-numeric stems must keep existing finite-number-first order even when toggle is enabled"
+);
+
+// Verify invalidatePreferencesCache() clears and re-hydrates connection_browsing_mode & sort_by_numeric_filenames
+memoryStore.set("connection_browsing_mode", "official_app");
+memoryStore.set("sort_by_numeric_filenames", true);
 runner.invalidatePreferencesCache();
 assert.equal(
   await runner.getConnectionBrowsingMode(),
@@ -1589,26 +1764,53 @@ assert.equal(
   "getConfiguration().useClientForImageRequests must be true after hydrating official_app mode"
 );
 assert.equal(
-  await runner.getChapterCacheBufferDurationMs(),
-  5 * 60 * 1000,
-  "invalidatePreferencesCache() must clear cached chapter_cache_buffer so ObjectStore update takes effect immediately"
+  await runner.getSortByNumericFilenames(),
+  true,
+  "invalidatePreferencesCache() must re-hydrate sort_by_numeric_filenames from ObjectStore"
 );
 
-// Restore default preferences
+memoryStore.clear();
+runner.invalidatePreferencesCache();
+assert.equal(
+  runner.getCachedSortByNumericFilenames(),
+  false,
+  "invalidatePreferencesCache() must reset cached sort_by_numeric_filenames to false when store is empty"
+);
+assert.equal(
+  await runner.getSortByNumericFilenames(),
+  false,
+  "getSortByNumericFilenames() must reset to false when store is empty"
+);
+
+// Toggle back OFF explicitly and verify ch-numeric-lex returns original order
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
-  chapter_cache_buffer: "5m",
   atsu_pref_image_format: "webp",
+  sort_by_numeric_filenames: false,
 });
+const lexRestoredPages = await runner.getChapterPages(
+  "solo-leveling",
+  "ch-numeric-lex"
+);
+assert.deepEqual(
+  lexRestoredPages.map((p) => p.url),
+  [
+    "https://cdn.atsu.moe/static/pages/lex/0.webp",
+    "https://cdn.atsu.moe/static/pages/lex/1.webp",
+    "https://cdn.atsu.moe/static/pages/lex/10.webp",
+    "https://cdn.atsu.moe/static/pages/lex/2.webp",
+  ],
+  "Toggling sort_by_numeric_filenames back off must restore original order"
+);
 assert.ok(
   !runner.getConfiguration().useClientForImageRequests,
   "Restoring mobile_safari must keep getConfiguration().useClientForImageRequests omitted or false"
 );
 console.log(
-  "PASS: getChapterPages() produces CDN-routed URLs and honors chapter_cache_buffer (off, 5m, 15m) with immediate invalidation."
+  "PASS: getChapterPages() fetches fresh without pageCache and honors sort_by_numeric_filenames toggle."
 );
 
-// 14a. Verify v2.9 Audit Fixes: no favicon fallback, safe ordering, safeEncodeUrl/resolveImageUrl, scoped pageCache & race safety, CF detection
+// 14a. Verify v2.9+ Audit Fixes: no favicon fallback, safe ordering, safeEncodeUrl/resolveImageUrl, CF detection
 const mixedPages = await runner.getChapterPages("solo-leveling", "ch-mixed-invalid");
 assert.equal(
   mixedPages.length,
@@ -1628,7 +1830,6 @@ assert.equal(
   "https://cdn.atsu.moe/static/pages/mixed/002.webp"
 );
 
-const beforeAllInvalidFetch = readChapterFetchCount;
 await assert.rejects(
   () => runner.getChapterPages("solo-leveling", "ch-all-invalid"),
   /No valid page images returned/,
@@ -1637,12 +1838,7 @@ await assert.rejects(
 await assert.rejects(
   () => runner.getChapterPages("solo-leveling", "ch-all-invalid"),
   /No valid page images returned/,
-  "Failed invalid-pages chapter must not be cached"
-);
-assert.equal(
-  readChapterFetchCount,
-  beforeAllInvalidFetch + 2,
-  "Rejected all-invalid chapter must never be written to pageCache"
+  "Repeated invalid-pages chapter must continue to throw"
 );
 
 const orderedPages = await runner.getChapterPages("solo-leveling", "ch-unordered");
@@ -1687,19 +1883,6 @@ assert.equal(
   "https://cdn.atsu.moe/static/p.webp"
 );
 
-// Verify pageCache scoping by imageFormat & connectionBrowsingMode (via ObjectStore without form clear)
-runner.invalidatePreferencesCache();
-const beforeScopeCount = readChapterFetchCount;
-await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(readChapterFetchCount, beforeScopeCount + 1);
-memoryStore.set("atsu_pref_image_format", "original");
-memoryStore.set("connection_browsing_mode", "official_app");
-// Even if preferences re-hydrate via another path or are read fresh, keys are scoped by format+mode
-runner.invalidatePreferencesCache();
-const originalModePages = await runner.getChapterPages("solo-leveling", "ch-100");
-assert.equal(readChapterFetchCount, beforeScopeCount + 2);
-assert.equal(originalModePages[0].context?.imageFormat, "original");
-
 // Verify invalidatePreferencesCache() resets non-default in-memory prefs (imageFormat) back to defaults when store is empty
 memoryStore.clear();
 runner.invalidatePreferencesCache();
@@ -1711,22 +1894,6 @@ assert.equal(
   await runner.api.configureImageRequest(avifUrl).then((r) => r.headers?.Accept),
   "image/webp,image/apng,image/*,*/*;q=0.8",
   "invalidatePreferencesCache() must reset imageFormat back to default 'webp'"
-);
-
-// Verify in-flight invalidation safety: invalidating while /api/read/chapter is in flight prevents writing stale result to pageCache
-memoryStore.set("chapter_cache_buffer", "5m");
-runner.invalidatePreferencesCache();
-const beforeRaceCount = readChapterFetchCount;
-onReadChapterInflight = () => {
-  runner.invalidatePreferencesCache();
-};
-await runner.getChapterPages("solo-leveling", "ch-inflight-race");
-assert.equal(readChapterFetchCount, beforeRaceCount + 1);
-await runner.getChapterPages("solo-leveling", "ch-inflight-race");
-assert.equal(
-  readChapterFetchCount,
-  beforeRaceCount + 2,
-  "In-flight fetch invalidated mid-request must NOT populate pageCache"
 );
 
 // Verify tightened Cloudflare detection: unrelated 14032/50399 IDs throw regular Error; 429 + cf-mitigated throws CloudflareError
@@ -1744,15 +1911,15 @@ await assert.rejects(
   "HTTP 429 with cf-mitigated: challenge must throw CloudflareError"
 );
 
-// Restore clean default state after v2.9 tests
+// Restore clean default state after audit tests
 memoryStore.clear();
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
-  chapter_cache_buffer: "5m",
   atsu_pref_image_format: "webp",
+  sort_by_numeric_filenames: false,
 });
 console.log(
-  "PASS: v2.9 audit fixes verified (no favicon fallback, safe ordering, safeEncodeUrl, scoped pageCache + race guard, tightened Cloudflare detection)."
+  "PASS: Audit fixes verified (no favicon fallback, safe ordering, safeEncodeUrl, preference reset, tightened Cloudflare detection)."
 );
 
 // 14b. Verify Deep Linking (ContentResolver) for both /manga/ and /novel/ URLs, Dual-Route getContent/getChapters, and getChapterText()
@@ -2006,8 +2173,8 @@ atsuSearchMockMode = "ok";
 memoryStore.clear();
 await runner.onFormSubmitted("atsu_settings", {
   connection_browsing_mode: "mobile_safari",
-  chapter_cache_buffer: "5m",
   atsu_pref_image_format: "webp",
+  sort_by_numeric_filenames: false,
   atsu_pref_content_ratings: {
     include: ["Safe", "Suggestive"],
     exclude: [],
@@ -2986,7 +3153,7 @@ assert.ok(
 const atsuManifest = sourcesCatalog.sources.find((s) => s.id === "moe.atsu");
 const imManifest = sourcesCatalog.sources.find((s) => s.id === "org.imhentai");
 assert.ok(atsuManifest, "moe.atsu manifest entry must exist in dist/sources.json");
-assert.equal(atsuManifest.version, 3.1);
+assert.equal(atsuManifest.version, 3.2);
 assert.equal(atsuManifest.thumbnail, "Atsu.png");
 assert.equal(atsuManifest.variantId, "moe.atsu");
 assert.equal(atsuManifest.environment, "jsc");

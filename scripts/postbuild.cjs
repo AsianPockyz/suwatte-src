@@ -113,7 +113,7 @@ if (fs.existsSync(sourcesJsonPath)) {
       } else {
         cleanSource.id = "moe.atsu";
         cleanSource.name = "Atsumaru";
-        cleanSource.version = 3.1;
+        cleanSource.version = 3.2;
         cleanSource.website = "https://atsu.moe";
         cleanSource.rating = 1;
         cleanSource.thumbnail = "Atsu.png";

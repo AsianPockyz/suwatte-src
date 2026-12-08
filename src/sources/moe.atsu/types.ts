@@ -241,12 +241,10 @@ export type ConnectionBrowsingMode =
   | "strict_browser"
   | "official_app";
 
-export type ChapterCacheBufferOption = "off" | "5m" | "15m";
-
 export interface AtsuUserPreferences {
   imageFormat: ImageQualityFormat;
   connectionBrowsingMode?: ConnectionBrowsingMode;
-  chapterCacheBuffer?: ChapterCacheBufferOption;
+  sortByNumericFilenames?: boolean;
   deduplicateChapters: boolean;
   scanlatorWhitelist: string[];
   showNsfw: boolean;

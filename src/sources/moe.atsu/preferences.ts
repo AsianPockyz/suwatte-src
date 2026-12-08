@@ -7,40 +7,35 @@ import {
   UISelect,
   UITextField,
   UIToggle,
+  type UIToggleProps,
 } from "@suwatte/toolchain";
 import {
   ALL_CONTENT_RATINGS,
   ATSU_GENRES,
   ATSU_THEMES,
-  CHAPTER_CACHE_BUFFER_OPTIONS,
   CONNECTION_BROWSING_MODE_OPTIONS,
   CONTENT_RATING_OPTIONS,
   DEFAULT_ALLOWED_CONTENT_RATINGS,
-  DEFAULT_CHAPTER_CACHE_BUFFER,
   DEFAULT_CONNECTION_BROWSING_MODE,
   DEFAULT_ENABLED_FORMATS,
+  DEFAULT_SORT_BY_NUMERIC_FILENAMES,
   FORMAT_PREFERENCE_OPTIONS,
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   IMAGE_FORMAT_OPTIONS,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
   NSFW_RATINGS_SET,
   PREF_KEYS,
 } from "./constants.js";
 import type {
   AtsuUserPreferences,
-  ChapterCacheBufferOption,
   ConnectionBrowsingMode,
   ImageQualityFormat,
 } from "./types.js";
 
 export {
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
 };
 
@@ -62,13 +57,6 @@ const UI_CONNECTION_BROWSING_MODE_OPTIONS =
     id: opt.id,
     title: opt.title,
   }));
-
-const UI_CHAPTER_CACHE_BUFFER_OPTIONS = CHAPTER_CACHE_BUFFER_OPTIONS.map(
-  (opt) => ({
-    id: opt.id,
-    title: opt.title,
-  })
-);
 
 const UI_CONTENT_RATING_OPTIONS = CONTENT_RATING_OPTIONS.map((opt) => ({
   id: opt.id,
@@ -94,7 +82,7 @@ function createDefaultPreferences(): AtsuUserPreferences {
   return {
     imageFormat: "webp",
     connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
-    chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
+    sortByNumericFilenames: DEFAULT_SORT_BY_NUMERIC_FILENAMES,
     deduplicateChapters: true,
     scanlatorWhitelist: ["Asura", "Official"],
     showNsfw: false,
@@ -110,29 +98,24 @@ let memoryPreferences: AtsuUserPreferences = createDefaultPreferences();
 let isHydrated = false;
 let hydrationGeneration = 0;
 let inflightHydration: Promise<AtsuUserPreferences> | null = null;
-const preferenceInvalidationListeners = new Set<() => void>();
-
-export function registerPreferencesInvalidationListener(
-  listener: () => void
-): () => void {
-  preferenceInvalidationListeners.add(listener);
-  return () => {
-    preferenceInvalidationListeners.delete(listener);
-  };
-}
 
 export function invalidatePreferencesCache(): void {
   hydrationGeneration += 1;
   isHydrated = false;
   inflightHydration = null;
   memoryPreferences = createDefaultPreferences();
-  for (const listener of preferenceInvalidationListeners) {
-    try {
-      listener();
-    } catch {
-      // Ignore listener errors during cache invalidation
-    }
+}
+
+export function normalizeSortByNumericFilenames(raw: unknown): boolean {
+  if (typeof raw === "boolean") {
+    return raw;
   }
+  if (typeof raw === "string") {
+    const lower = raw.trim().toLowerCase();
+    if (lower === "true") return true;
+    if (lower === "false") return false;
+  }
+  return DEFAULT_SORT_BY_NUMERIC_FILENAMES;
 }
 
 function hasObjectStore(): boolean {
@@ -311,7 +294,7 @@ async function hydratePreferencesFromStore(
     const [
       storedFormat,
       storedBrowsingMode,
-      storedChapterCacheBuffer,
+      storedSortByNumericFilenames,
       storedDedup,
       storedWhitelist,
       storedRatings,
@@ -322,7 +305,7 @@ async function hydratePreferencesFromStore(
     ] = await Promise.all([
       ObjectStore.string(PREF_KEYS.IMAGE_FORMAT).catch(() => null),
       ObjectStore.string(PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
-      ObjectStore.string(PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
+      ObjectStore.get(PREF_KEYS.SORT_BY_NUMERIC_FILENAMES).catch(() => null),
       ObjectStore.get(PREF_KEYS.DEDUPLICATE_CHAPTERS).catch(() => null),
       ObjectStore.get(PREF_KEYS.SCANLATOR_WHITELIST).catch(() => null),
       ObjectStore.get(PREF_KEYS.CONTENT_RATINGS).catch(() => null),
@@ -347,12 +330,12 @@ async function hydratePreferencesFromStore(
         : (defaults.connectionBrowsingMode ??
           DEFAULT_CONNECTION_BROWSING_MODE);
 
-    const chapterCacheBuffer: ChapterCacheBufferOption =
-      storedChapterCacheBuffer !== null &&
-      storedChapterCacheBuffer !== undefined
-        ? normalizeChapterCacheBuffer(storedChapterCacheBuffer)
-        : (defaults.chapterCacheBuffer ??
-          DEFAULT_CHAPTER_CACHE_BUFFER);
+    const sortByNumericFilenames: boolean =
+      storedSortByNumericFilenames !== null &&
+      storedSortByNumericFilenames !== undefined
+        ? normalizeSortByNumericFilenames(storedSortByNumericFilenames)
+        : (defaults.sortByNumericFilenames ??
+          DEFAULT_SORT_BY_NUMERIC_FILENAMES);
 
     let deduplicateChapters = defaults.deduplicateChapters;
     if (typeof storedDedup === "boolean") {
@@ -400,7 +383,7 @@ async function hydratePreferencesFromStore(
     memoryPreferences = {
       imageFormat,
       connectionBrowsingMode,
-      chapterCacheBuffer,
+      sortByNumericFilenames,
       deduplicateChapters,
       scanlatorWhitelist,
       showNsfw,
@@ -469,16 +452,19 @@ export function getCachedConnectionBrowsingMode(): ConnectionBrowsingMode {
   );
 }
 
-export async function getChapterCacheBuffer(): Promise<ChapterCacheBufferOption> {
-  return (
-    (await getUserPreferences()).chapterCacheBuffer ??
-    DEFAULT_CHAPTER_CACHE_BUFFER
-  );
+export async function getSortByNumericFilenames(): Promise<boolean> {
+  return (await getUserPreferences()).sortByNumericFilenames === true;
 }
 
-export async function getChapterCacheBufferDurationMs(): Promise<number> {
-  const option = await getChapterCacheBuffer();
-  return getChapterCacheBufferMs(option);
+/**
+ * Synchronously returns the cached Sort by Numeric Filenames toggle value,
+ * kicking off background hydration from `ObjectStore` when not yet hydrated.
+ */
+export function getCachedSortByNumericFilenames(): boolean {
+  if (!isHydrated && !inflightHydration) {
+    void getUserPreferences();
+  }
+  return memoryPreferences.sortByNumericFilenames === true;
 }
 
 export async function getShowNsfwPreference(): Promise<boolean> {
@@ -490,8 +476,7 @@ export async function buildSettingsForm(): Promise<UIForm> {
   const whitelistString = prefs.scanlatorWhitelist.join(", ");
   const currentBrowsingMode =
     prefs.connectionBrowsingMode ?? DEFAULT_CONNECTION_BROWSING_MODE;
-  const currentChapterCacheBuffer =
-    prefs.chapterCacheBuffer ?? DEFAULT_CHAPTER_CACHE_BUFFER;
+  const currentSortByNumericFilenames = prefs.sortByNumericFilenames === true;
 
   const connectionBrowsingModePickerProps: UIPickerProps & {
     description?: string;
@@ -507,18 +492,17 @@ export async function buildSettingsForm(): Promise<UIForm> {
     defaultValue: DEFAULT_CONNECTION_BROWSING_MODE,
   };
 
-  const chapterCacheBufferPickerProps: UIPickerProps & {
+  const sortByNumericFilenamesToggleProps: UIToggleProps & {
     description?: string;
     type?: PreferenceType;
   } = {
-    id: PREF_KEYS.CHAPTER_CACHE_BUFFER,
-    title: "Chapter Page Cache Buffer",
+    id: PREF_KEYS.SORT_BY_NUMERIC_FILENAMES,
+    title: "Sort by Numeric Filenames",
     description:
-      "Reuses recently fetched chapter page lists in memory for a short window to avoid duplicate /api/read/chapter requests.",
-    type: PreferenceType.SELECT,
-    options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
-    currentValue: currentChapterCacheBuffer,
-    defaultValue: DEFAULT_CHAPTER_CACHE_BUFFER,
+      "Sorts chapter pages by numeric image filename (0, 1, 2, ..., 10) when every page in the chapter has a distinct whole-number filename.",
+    type: PreferenceType.TOGGLE,
+    currentValue: currentSortByNumericFilenames,
+    defaultValue: DEFAULT_SORT_BY_NUMERIC_FILENAMES,
   };
 
   return {
@@ -526,7 +510,7 @@ export async function buildSettingsForm(): Promise<UIForm> {
       {
         header: "Reader & Image Settings",
         footer:
-          "Select WebP to conserve bandwidth and battery, or Original / AVIF for maximum image resolution. Controls the HTTP header fingerprint sent to Atsumaru and its image CDN to prevent Cloudflare edge throttling and connection resets, and configures in-memory chapter page list buffering.",
+          "Select WebP to conserve bandwidth and battery, or Original / AVIF for maximum image resolution. Controls the HTTP header fingerprint sent to Atsumaru and its image CDN to prevent Cloudflare edge throttling and connection resets, and optionally sorts pages by numeric image filenames.",
         views: [
           UIPicker({
             id: PREF_KEYS.IMAGE_FORMAT,
@@ -536,7 +520,7 @@ export async function buildSettingsForm(): Promise<UIForm> {
             defaultValue: "webp",
           }),
           UIPicker(connectionBrowsingModePickerProps),
-          UIPicker(chapterCacheBufferPickerProps),
+          UIToggle(sortByNumericFilenamesToggleProps),
         ],
       },
       {
@@ -640,7 +624,7 @@ export async function updateUserPreferences(
   let {
     imageFormat,
     connectionBrowsingMode,
-    chapterCacheBuffer,
+    sortByNumericFilenames,
     deduplicateChapters,
     scanlatorWhitelist,
     showNsfw,
@@ -652,9 +636,7 @@ export async function updateUserPreferences(
   if (!connectionBrowsingMode) {
     connectionBrowsingMode = DEFAULT_CONNECTION_BROWSING_MODE;
   }
-  if (!chapterCacheBuffer) {
-    chapterCacheBuffer = DEFAULT_CHAPTER_CACHE_BUFFER;
-  }
+  sortByNumericFilenames = sortByNumericFilenames === true;
   if (!enabledFormats || enabledFormats.length === 0) {
     enabledFormats = [...DEFAULT_ENABLED_FORMATS];
   }
@@ -687,16 +669,16 @@ export async function updateUserPreferences(
     }
   }
 
-  const rawChapterCacheBuffer =
-    data[PREF_KEYS.CHAPTER_CACHE_BUFFER] ??
-    data["atsu_pref_chapter_cache_buffer"];
-  if (typeof rawChapterCacheBuffer === "string") {
-    chapterCacheBuffer = normalizeChapterCacheBuffer(rawChapterCacheBuffer);
+  const rawSortByNumericFilenames =
+    data[PREF_KEYS.SORT_BY_NUMERIC_FILENAMES] ??
+    data["atsu_pref_sort_by_numeric_filenames"];
+  if (typeof rawSortByNumericFilenames === "boolean") {
+    sortByNumericFilenames = rawSortByNumericFilenames;
     if (storeAvailable) {
       writeTasks.push(
         ObjectStore.set(
-          PREF_KEYS.CHAPTER_CACHE_BUFFER,
-          chapterCacheBuffer
+          PREF_KEYS.SORT_BY_NUMERIC_FILENAMES,
+          sortByNumericFilenames
         ).catch(() => {})
       );
     }
@@ -798,7 +780,7 @@ export async function updateUserPreferences(
   memoryPreferences = {
     imageFormat,
     connectionBrowsingMode,
-    chapterCacheBuffer,
+    sortByNumericFilenames,
     deduplicateChapters,
     scanlatorWhitelist,
     showNsfw,

@@ -33,21 +33,17 @@ import {
   DEFAULT_PAGE_SIZE,
   FALLBACK_COVER_URL,
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   MANGA_URL_REGEX,
-  normalizeConnectionBrowsingMode,
   NOVEL_URL_REGEX,
   RATE_LIMIT_PER_SECOND,
   REFERER_URL,
   SEARCH_ENDPOINT,
 } from "./constants.js";
 import {
-  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   normalizeFormatToken,
-  registerPreferencesInvalidationListener,
 } from "./preferences.js";
 import type {
   AtsuAllChaptersResponse,
@@ -222,7 +218,6 @@ function resolveHomeEndpoint(params: ExploreParams): string | undefined {
 
 const MANGA_CACHE_TTL_MS = 10_000;
 const MANGA_CACHE_MAX_ENTRIES = 10;
-const PAGE_CACHE_MAX_ENTRIES = 32;
 
 const GENRE_LOOKUP = new Map<string, string>(
   ATSU_GENRES.map((g) => [g.id, g.title])
@@ -1580,21 +1575,83 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
   );
 }
 
-interface CachedChapterPages {
-  readonly fetchedAt: number;
-  readonly pages: ChapterPage[];
+const NUMERIC_FILENAME_STEM_REGEX = /^[0-9]{1,12}$/;
+const LEADING_ZEROS_REGEX = /^0+(?=[0-9])/;
+
+/**
+ * Extracts a non-negative integer value from a chapter page image URL/path when
+ * its filename stem consists strictly of ASCII digits (1-12 chars).
+ */
+export function extractNumericFilenameValue(rawUrl: string): number | null {
+  if (typeof rawUrl !== "string" || rawUrl.length === 0) {
+    return null;
+  }
+  const hashIdx = rawUrl.indexOf("#");
+  const withoutHash = hashIdx === -1 ? rawUrl : rawUrl.slice(0, hashIdx);
+  const queryIdx = withoutHash.indexOf("?");
+  const pathOnly = queryIdx === -1 ? withoutHash : withoutHash.slice(0, queryIdx);
+  if (!pathOnly) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(pathOnly)) {
+    const schemeEnd = pathOnly.indexOf("://") + 3;
+    if (pathOnly.indexOf("/", schemeEnd) === -1) {
+      return null;
+    }
+  }
+  const lastSlashIdx = pathOnly.lastIndexOf("/");
+  const filename =
+    lastSlashIdx === -1 ? pathOnly : pathOnly.slice(lastSlashIdx + 1);
+  if (!filename) {
+    return null;
+  }
+  const lastDotIdx = filename.lastIndexOf(".");
+  if (lastDotIdx <= 0 || lastDotIdx === filename.length - 1) {
+    return null;
+  }
+  const stem = filename.slice(0, lastDotIdx);
+  if (!NUMERIC_FILENAME_STEM_REGEX.test(stem)) {
+    return null;
+  }
+  const normalized = stem.replace(LEADING_ZEROS_REGEX, "");
+  const value = Number.parseInt(normalized, 10);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    return null;
+  }
+  return value;
 }
 
-function cloneChapterPages(pages: readonly ChapterPage[]): ChapterPage[] {
-  const cloned = new Array<ChapterPage>(pages.length);
-  for (let i = 0, len = pages.length; i < len; i++) {
-    const page = pages[i]!;
-    cloned[i] = {
-      ...page,
-      ...(page.context ? { context: { ...page.context } } : {}),
-    };
+/**
+ * Sorts chapter page entries ascending by numeric image filename only when
+ * enabled and every entry has a unique, clean whole-number filename stem.
+ */
+export function sortByNumericImageFilenames<T>(
+  entries: readonly T[],
+  getImageUrl: (entry: T) => string,
+  enabled: boolean
+): T[] {
+  if (!enabled || entries.length <= 1) {
+    return entries.slice();
   }
-  return cloned;
+  const keyed: Array<{ readonly entry: T; readonly num: number }> = new Array(
+    entries.length
+  );
+  const seen = new Set<number>();
+  for (let i = 0, len = entries.length; i < len; i++) {
+    const entry = entries[i]!;
+    const num = extractNumericFilenameValue(getImageUrl(entry));
+    if (num === null || seen.has(num)) {
+      return entries.slice();
+    }
+    seen.add(num);
+    keyed[i] = { entry, num };
+  }
+  keyed.sort((a, b) => a.num - b.num);
+  const sorted = new Array<T>(keyed.length);
+  for (let i = 0, len = keyed.length; i < len; i++) {
+    sorted[i] = keyed[i]!.entry;
+  }
+  return sorted;
 }
 
 function formatTypesenseExclusionClause(
@@ -1753,14 +1810,8 @@ export class AtsuApiClient {
     string,
     Promise<CachedMangaBundle>
   >();
-  private readonly pageCache = new Map<string, CachedChapterPages>();
-  private pageCacheGeneration = 0;
 
   constructor(client?: NetworkClient) {
-    registerPreferencesInvalidationListener(() => {
-      this.clearChapterPageCache();
-    });
-
     if (client) {
       this.client = client;
       return;
@@ -1785,11 +1836,6 @@ export class AtsuApiClient {
     });
 
     this.client = builder.build();
-  }
-
-  public clearChapterPageCache(): void {
-    this.pageCacheGeneration += 1;
-    this.pageCache.clear();
   }
 
   private async getJson<T>(
@@ -2800,8 +2846,8 @@ export class AtsuApiClient {
   }
 
   /**
-   * Retrieves ordered chapter page URLs from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`,
-   * using the configurable in-memory TTL cache buffer when enabled.
+   * Retrieves ordered chapter page URLs fresh from `/api/read/chapter?mangaId={id}&chapterId={chapterId}`,
+   * optionally sorting by numeric image filenames when enabled in preferences.
    */
   public async fetchChapterPages(
     mangaId: string,
@@ -2815,27 +2861,7 @@ export class AtsuApiClient {
 
     const prefs = await getUserPreferences();
     const imageFormat = prefs.imageFormat;
-    const browsingMode = normalizeConnectionBrowsingMode(
-      prefs.connectionBrowsingMode
-    );
-    const cacheKey = JSON.stringify([
-      cleanMangaId,
-      cleanChapterId,
-      imageFormat,
-      browsingMode,
-    ]);
-    const ttlMs = getChapterCacheBufferMs(prefs.chapterCacheBuffer);
-    if (ttlMs > 0) {
-      const cached = this.pageCache.get(cacheKey);
-      if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-        return cloneChapterPages(cached.pages);
-      }
-      if (cached) {
-        this.pageCache.delete(cacheKey);
-      }
-    }
 
-    const requestGeneration = this.pageCacheGeneration;
     const response = await this.getJson<AtsuReadChapterResponse>(
       `${API_BASE}/read/chapter`,
       {
@@ -2909,9 +2935,15 @@ export class AtsuApiClient {
         : a.originalIndex - b.originalIndex
     );
 
-    const result: ChapterPage[] = new Array<ChapterPage>(validPages.length);
-    for (let i = 0, len = validPages.length; i < len; i++) {
-      const entry = validPages[i]!;
+    const orderedPages = sortByNumericImageFilenames(
+      validPages,
+      (entry) => entry.imageUrl,
+      prefs.sortByNumericFilenames === true
+    );
+
+    const result: ChapterPage[] = new Array<ChapterPage>(orderedPages.length);
+    for (let i = 0, len = orderedPages.length; i < len; i++) {
+      const entry = orderedPages[i]!;
       const context: Record<string, string | number> = {
         imageFormat,
         referer: REFERER_URL,
@@ -2932,23 +2964,7 @@ export class AtsuApiClient {
       };
     }
 
-    const activeTtlMs = await getChapterCacheBufferDurationMs();
-    if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
-      if (this.pageCache.has(cacheKey)) {
-        this.pageCache.delete(cacheKey);
-      } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
-        const oldestKey = this.pageCache.keys().next().value;
-        if (oldestKey !== undefined) {
-          this.pageCache.delete(oldestKey);
-        }
-      }
-      this.pageCache.set(cacheKey, {
-        fetchedAt: Date.now(),
-        pages: cloneChapterPages(result),
-      });
-    }
-
-    return cloneChapterPages(result);
+    return result;
   }
 
   /**

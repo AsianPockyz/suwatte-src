@@ -19,7 +19,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 ### Directory Layout
 
 - `src/sources/` — Active TypeScript source runners (note: `src/runners/` has been retired and does not exist):
-  - `src/sources/moe.atsu/` — **Atsumaru** (manga + novel JSON API & Typesense search, connection browsing modes, chapter cache buffer)
+  - `src/sources/moe.atsu/` — **Atsumaru** (manga + novel JSON API & Typesense search, connection browsing modes, optional numeric filename page sorting)
   - `src/sources/org.imhentai/` — **IMHentai** (HTML scraping + E-Hentai discovery)
   - `src/sources/org.novelfull/` — **NovelFull** (HTML scraping for text novels with chapter HTML sanitization & smart typography)
   - `src/sources/org.weebcentral/` — **Weeb Central** (HTML scraping, connection browsing modes, chapter cache buffer)
@@ -36,7 +36,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 
 | Source ID | Name | Version | Rating | Thumbnail | Test Harness |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `moe.atsu` | Atsumaru | `3` (`3.0`) | `1` | `Atsu.png` | `node test-jsc.mjs` |
+| `moe.atsu` | Atsumaru | `3.2` | `1` | `Atsu.png` | `node test-jsc.mjs` |
 | `org.imhentai` | IMHentai | `1.9` | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
 | `org.weebcentral` | Weeb Central | `1` (`1.0`) | `0` | `weebcentral.png` | `node test-jsc.mjs` |

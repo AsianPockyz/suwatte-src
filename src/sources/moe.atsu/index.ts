@@ -28,6 +28,7 @@ import {
   getItemEffectiveFormat,
   resolveImageUrl,
   safeEncodeUrl,
+  sortByNumericImageFilenames,
 } from "./api.js";
 import {
   BASE_URL,
@@ -53,8 +54,9 @@ import {
 import {
   buildSettingsForm,
   getCachedConnectionBrowsingMode,
-  getChapterCacheBufferDurationMs,
+  getCachedSortByNumericFilenames,
   getConnectionBrowsingMode,
+  getSortByNumericFilenames,
   getUserPreferences,
   invalidatePreferencesCache,
   updateUserPreferences,
@@ -388,16 +390,20 @@ export default class Target
   public readonly resolveImageUrl = resolveImageUrl;
   static readonly safeEncodeUrl = safeEncodeUrl;
   public readonly safeEncodeUrl = safeEncodeUrl;
+  static readonly sortByNumericImageFilenames = sortByNumericImageFilenames;
+  public readonly sortByNumericImageFilenames = sortByNumericImageFilenames;
   static readonly getImageHeadersForMode = getImageHeadersForMode;
   public readonly getImageHeadersForMode = getImageHeadersForMode;
   static readonly getApiHeadersForMode = getApiHeadersForMode;
   public readonly getApiHeadersForMode = getApiHeadersForMode;
   static readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
   public readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
-  static readonly getChapterCacheBufferDurationMs =
-    getChapterCacheBufferDurationMs;
-  public readonly getChapterCacheBufferDurationMs =
-    getChapterCacheBufferDurationMs;
+  static readonly getSortByNumericFilenames = getSortByNumericFilenames;
+  public readonly getSortByNumericFilenames = getSortByNumericFilenames;
+  static readonly getCachedSortByNumericFilenames =
+    getCachedSortByNumericFilenames;
+  public readonly getCachedSortByNumericFilenames =
+    getCachedSortByNumericFilenames;
   static readonly invalidatePreferencesCache = invalidatePreferencesCache;
   public readonly invalidatePreferencesCache = invalidatePreferencesCache;
 
@@ -686,14 +692,16 @@ export {
   getItemEffectiveFormat,
   resolveImageUrl,
   safeEncodeUrl,
+  sortByNumericImageFilenames,
 } from "./api.js";
 export {
   getApiHeadersForMode,
   getImageHeadersForMode,
 } from "./constants.js";
 export {
-  getChapterCacheBufferDurationMs,
+  getCachedSortByNumericFilenames,
   getConnectionBrowsingMode,
+  getSortByNumericFilenames,
   invalidatePreferencesCache,
 } from "./preferences.js";
 export { Target };
