@@ -3186,7 +3186,18 @@ assert.equal(wcManifest.thumbnail, "weebcentral.png");
 assert.equal(wcManifest.variantId, "org.weebcentral");
 assert.equal(wcManifest.environment, "jsc");
 assert.equal(wcManifest.minSupportedAppVersion, undefined);
-console.log("PASS: dist/sources.json contains valid manifest entries for moe.atsu, org.imhentai, org.novelfull, and org.weebcentral.");
+
+const mdManifest = sourcesCatalog.sources.find((s) => s.id === "org.mangadot");
+assert.ok(mdManifest, "org.mangadot manifest entry must exist in dist/sources.json");
+assert.equal(mdManifest.name, "MangaDotNet");
+assert.equal(mdManifest.version, 1.0);
+assert.equal(mdManifest.website, "https://mangadot.net");
+assert.equal(mdManifest.rating, 0);
+assert.equal(mdManifest.thumbnail, "mangadot.png");
+assert.equal(mdManifest.variantId, "org.mangadot");
+assert.equal(mdManifest.environment, "jsc");
+assert.equal(mdManifest.minSupportedAppVersion, undefined);
+console.log("PASS: dist/sources.json contains valid manifest entries for moe.atsu, org.imhentai, org.novelfull, org.weebcentral, and org.mangadot.");
 
 // =========================================================================
 // 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.0)
@@ -3715,5 +3726,595 @@ assert.equal(
 );
 
 console.log("PASS: WeebCentral (org.weebcentral v1.0) verified in isolated JSC VM.");
+
+// =========================================================================
+// 8. Isolated JavaScriptCore Test Suite for MangaDotNet (org.mangadot v1.0)
+// =========================================================================
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: MangaDotNet (Version 1.0) ===");
+
+const mdSttPath = path.resolve("./dist/sources/org.mangadot.stt");
+assert.ok(fs.existsSync(mdSttPath), `Bundle file not found at ${mdSttPath}`);
+const mdBundleCode = fs.readFileSync(mdSttPath, "utf8");
+const mdBundleSize = Buffer.byteLength(mdBundleCode, "utf8");
+console.log(`Loaded org.mangadot.stt: ${mdBundleSize} bytes`);
+assert.ok(mdBundleSize > 10000, `Expected non-trivial MangaDotNet bundle, got ${mdBundleSize} bytes`);
+
+const mdMemoryStore = new Map();
+let mdObjectStoreQueryCount = 0;
+let mdLastRequestedUrl = "";
+let mdLastRequestedParams = null;
+let mdLastRequestHeaders = null;
+let mdImagesFetchCount = 0;
+let mdFailTopRatedSection = false;
+
+const mdSampleItems = [
+  {
+    id: 47,
+    title: "Overgeared",
+    title_romanized: "Temppal",
+    title_native: "템빨",
+    photo: "/uploads/1796401960_e25753eb27b3.webp",
+    genres: ["Action", "Adventure", "Fantasy"],
+    status: "Ongoing",
+    country_of_origin: "KR",
+    chapter_count: 353,
+    latest_chapter_number: 352,
+    content_rating: "safe",
+    is_adult: false,
+    is_longstrip: true,
+    avg_rating: 7.9,
+  },
+  {
+    id: 118,
+    title: "Solo Leveling",
+    photo: "/uploads/cover_9494d20d2f1e108e.webp",
+    genres: ["Action", "Fantasy"],
+    status: "Completed",
+    country_of_origin: "KR",
+    chapter_count: 239,
+    latest_chapter_number: 200,
+    content_rating: "safe",
+    is_adult: false,
+    is_longstrip: true,
+    avg_rating: 9.2,
+  },
+  {
+    id: 9001,
+    title: "Horror Nightmare",
+    photo: "/uploads/horror.webp",
+    genres: ["Horror", "Thriller"],
+    status: "Ongoing",
+    country_of_origin: "JP",
+    chapter_count: 20,
+    latest_chapter_number: 20,
+    content_rating: "safe",
+    is_adult: false,
+    is_longstrip: false,
+  },
+  {
+    id: 9002,
+    title: "Adult Erotica Title",
+    photo: "/uploads/adult.webp",
+    genres: ["Romance", "Smut"],
+    status: "Ongoing",
+    country_of_origin: "JP",
+    chapter_count: 10,
+    latest_chapter_number: 10,
+    content_rating: "pornographic",
+    is_adult: true,
+    is_longstrip: false,
+  },
+  {
+    id: 9003,
+    title: "Chinese Cultivation Saga",
+    photo: "/uploads/cn.webp",
+    genres: ["Action", "Martial Arts"],
+    status: "Ongoing",
+    country_of_origin: "CN",
+    chapter_count: 150,
+    latest_chapter_number: 150,
+    content_rating: "safe",
+    is_adult: false,
+    is_longstrip: true,
+  },
+];
+
+class MockMdNetworkClient {
+  constructor(builder) {
+    this.builder = builder;
+  }
+
+  async get(url, config = {}) {
+    mdLastRequestedUrl = url;
+    mdLastRequestedParams = config?.params ? { ...config.params } : null;
+    mdLastRequestHeaders = config?.headers ? { ...config.headers } : null;
+
+    if (url.includes("/api/uploads/999403/images")) {
+      return {
+        status: 403,
+        headers: { "cf-mitigated": "challenge" },
+        data: "Just a moment...",
+      };
+    }
+
+    if (url.includes("/api/uploads/1384214/images")) {
+      mdImagesFetchCount++;
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify({
+          chapter: { id: 1384214, manga_id: 47, chapter_number: "0.00" },
+          images: [
+            { url: "/chapters/manga_47/user_3764/001.webp", w: 940, h: 1843 },
+            { url: "https://mangadot.net/chapters/manga_47/user_3764/002.webp", w: 940, h: 1843 },
+            { url: "javascript:alert(1)" },
+            { url: "" },
+          ],
+        }),
+      };
+    }
+
+    if (url.includes("/api/chapters/777001/images")) {
+      mdImagesFetchCount++;
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify({
+          chapter: { id: 777001, manga_id: 47, chapter_number: "1.00" },
+          images: [
+            { url: "/chapters/manga_47/scraper_777001/001.webp", w: 800, h: 1200 },
+            { url: "//mangadot.net/chapters/manga_47/scraper_777001/002.webp", w: 800, h: 1200 },
+          ],
+        }),
+      };
+    }
+
+    if (url.includes("/api/manga/47/chapters/list")) {
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify([
+          {
+            id: 1384214,
+            chapter_number: 1,
+            volume_number: 1,
+            chapter_title: "Episode 1 (Tapas)",
+            language: "en",
+            groups: [{ id: 16168, name: "Tapas", slug: "tapas" }],
+            date_added: "2026-12-11 14:47:54.515967+00",
+            page_count: 62,
+            source: "user",
+          },
+          {
+            id: 3264199,
+            chapter_number: 1,
+            volume_number: null,
+            chapter_title: "Chapter 1 (Other)",
+            language: "en",
+            group_name: "Random Group",
+            date_added: "2026-12-10 10:00:00+00",
+            page_count: 50,
+            source: "user",
+          },
+          {
+            id: 777001,
+            chapter_number: 2,
+            volume_number: null,
+            chapter_title: "Chapter 2 (Scraper)",
+            language: "en",
+            scanlator_name: "Mirror Scan",
+            date_added: "2026-12-11 16:00:00+00",
+            page_count: 40,
+            source: "scraper",
+          },
+        ]),
+      };
+    }
+
+    if (url.includes("/api/manga/47")) {
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify({
+          manga: {
+            id: 47,
+            title: "Overgeared",
+            title_romanized: "Temppal",
+            title_native: "템빨",
+            description: "Shin Youngwoo plays Satisfy as Grid.",
+            alt_titles: ["Grid's Item Peak", "Temppal"],
+            genres: ["Action", "Adventure", "Fantasy"],
+            tags: [
+              {
+                category: "Activities",
+                is_adult: false,
+                tags: [
+                  { name: "Swordplay", weight: "defining", is_adult: false },
+                  { name: "VRMMO", weight: "core", is_adult: false },
+                ],
+              },
+            ],
+            status: "Ongoing",
+            photo: "/uploads/1796401960_e25753eb27b3.webp",
+            country_of_origin: "KR",
+            year: 2020,
+            content_rating: "safe",
+            is_adult: false,
+            is_longstrip: true,
+            avg_rating: 7.9,
+            authors: '["LEE Dong Wook/ PARK Saenal"]',
+            artists: '["REDICE Studio"]',
+          },
+        }),
+      };
+    }
+
+    if (url.includes("/api/manga/section/")) {
+      if (url.includes("top-rated") && mdFailTopRatedSection) {
+        return {
+          status: 500,
+          headers: { "content-type": "application/json" },
+          data: JSON.stringify({ error: "Simulated section outage" }),
+        };
+      }
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify({
+          manga_list: mdSampleItems,
+          pagination: {
+            current_page: Number(config?.params?.page ?? 1),
+            total_pages: 5,
+            total_manga: 100,
+            per_page: 21,
+            next_cursor: "cursor-next",
+          },
+        }),
+      };
+    }
+
+    if (url.includes("/api/search")) {
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: JSON.stringify({
+          manga_list: mdSampleItems,
+          pagination: {
+            current_page: Number(config?.params?.page ?? 1),
+            total_pages: 3,
+            total_results: 60,
+            per_page: 28,
+            next_cursor: "search-cursor-2",
+          },
+          query: config?.params?.search ?? "",
+          search_engine: "elasticsearch",
+        }),
+      };
+    }
+
+    return {
+      status: 404,
+      headers: {},
+      data: "",
+    };
+  }
+}
+
+const mdSandbox = {
+  console: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
+  setTimeout,
+  clearTimeout,
+  NetworkClient: MockMdNetworkClient,
+  ObjectStore: {
+    get: async (key) => {
+      mdObjectStoreQueryCount++;
+      return mdMemoryStore.get(key) ?? null;
+    },
+    string: async (key) => {
+      mdObjectStoreQueryCount++;
+      const v = mdMemoryStore.get(key);
+      return typeof v === "string" ? v : null;
+    },
+    boolean: async (key) => {
+      mdObjectStoreQueryCount++;
+      const v = mdMemoryStore.get(key);
+      return typeof v === "boolean" ? v : null;
+    },
+    number: async (key) => {
+      mdObjectStoreQueryCount++;
+      const v = mdMemoryStore.get(key);
+      return typeof v === "number" ? v : null;
+    },
+    stringArray: async (key) => {
+      mdObjectStoreQueryCount++;
+      const v = mdMemoryStore.get(key);
+      return Array.isArray(v) ? v : null;
+    },
+    set: async (key, val) => mdMemoryStore.set(key, val),
+    remove: async (key) => mdMemoryStore.delete(key),
+  },
+  CloudflareError: class CloudflareError extends Error {
+    constructor(url) {
+      super(`Cloudflare verification required for ${url}`);
+      this.url = url;
+    }
+  },
+  URL,
+  encodeURI,
+  decodeURI,
+  encodeURIComponent,
+  decodeURIComponent,
+  Math,
+  Date,
+  JSON,
+  Promise,
+  Set,
+  Map,
+  WeakMap,
+  Array,
+  Object,
+  Number,
+  String,
+  Boolean,
+  RegExp,
+  Error,
+  TypeError,
+  RangeError,
+};
+
+const mdContext = vm.createContext(mdSandbox);
+vm.runInContext(mdBundleCode, mdContext);
+
+const MdSourcePackage = mdContext.SourcePackage;
+assert.ok(MdSourcePackage, "MangaDotNet SourcePackage must be defined");
+
+const mdMeta = MdSourcePackage.SourceMetadata;
+SourceInfoSchema.parse(mdMeta);
+assert.equal(mdMeta.id, "org.mangadot");
+assert.equal(mdMeta.name, "MangaDotNet");
+assert.equal(mdMeta.version, 1.0);
+assert.equal(mdMeta.website, "https://mangadot.net");
+assert.equal(mdMeta.rating, 0);
+assert.equal(mdMeta.minSupportedAppVersion, undefined);
+
+const mdRunner = MdSourcePackage.bootstrap();
+assert.ok(mdRunner, "MangaDotNet bootstrap() must return a runner");
+assert.equal(mdRunner.info.version, 1.0);
+assert.equal(
+  mdRunner.getChapterText,
+  undefined,
+  "MangaDotNet graphic comic source must omit getChapterText()"
+);
+
+// Configuration invariants
+const mdConfig = mdRunner.getConfiguration();
+SourceConfigurationSchema.parse(mdConfig);
+assert.equal(mdConfig.imageReferer, "https://mangadot.net/");
+assert.equal(mdConfig.cloudflareResolutionURL, "https://mangadot.net");
+assert.ok(!mdConfig.useClientForImageRequests);
+assert.equal(mdConfig.standardHeaders?.Referer, "https://mangadot.net/");
+assert.equal(mdConfig.standardHeaders?.Origin, undefined);
+
+// Preferences & browsing modes
+const mdSettings = await mdRunner.getSettingsPage();
+UIFormSchema.parse(mdSettings);
+const mdPrefMenu = await mdRunner.getPreferenceMenu();
+UIFormSchema.parse(mdPrefMenu);
+
+const mdImgReqDefault = await mdRunner.willRequestImage(
+  "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
+);
+assert.equal(mdImgReqDefault.headers.Referer, "https://mangadot.net/");
+assert.equal(mdImgReqDefault.headers.Origin, undefined);
+assert.ok(mdImgReqDefault.headers["User-Agent"].includes("Version/18.3"));
+
+await mdRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "strict_browser",
+});
+const mdImgReqStrict = await mdRunner.willRequestImage(
+  "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
+);
+assert.equal(mdImgReqStrict.headers["Sec-Fetch-Dest"], "image");
+assert.equal(mdImgReqStrict.headers.Referer, "https://mangadot.net/");
+
+await mdRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "standard_native",
+});
+const mdImgReqNative = await mdRunner.willRequestImage(
+  "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
+);
+assert.equal(mdImgReqNative.headers.Referer, "https://mangadot.net/");
+assert.equal(mdImgReqNative.headers["User-Agent"], undefined);
+
+// Restore default browsing mode
+await mdRunner.onFormSubmitted("settings", {
+  connection_browsing_mode: "mobile_safari",
+});
+
+// Home page & fault-isolated Promise.allSettled shelves
+const mdHome = await mdRunner.getHomePage();
+HomePageSchema.parse(mdHome);
+mdFailTopRatedSection = true;
+const mdHomePageRes = await mdRunner.getItemPage("home", 1);
+ItemPageResponseSchema.parse(mdHomePageRes);
+assert.equal(
+  mdHomePageRes.sections.length,
+  3,
+  "Failed top_rated shelf must be omitted without breaking Discover"
+);
+assert.equal(mdHomePageRes.sections[0].id, "most_tracked");
+assert.equal(mdHomePageRes.sections[1].id, "latest_updates");
+assert.equal(mdHomePageRes.sections[2].id, "recently_added");
+assert.equal(
+  mdHomePageRes.sections[0].items[0].coverImage,
+  "https://mangadot.net/uploads/1796401960_e25753eb27b3.webp"
+);
+mdFailTopRatedSection = false;
+
+const mdHomePageFull = await mdRunner.getItemPage("home", 1);
+assert.equal(mdHomePageFull.sections.length, 4);
+
+const mdFeeds = await mdRunner.getCustomFeeds();
+assert.ok(mdFeeds.length >= 5);
+for (const feed of mdFeeds) {
+  SourceFeedSchema.parse(feed);
+}
+
+const mdLatestPage2 = await mdRunner.getItemList({ key: "latest_updates" }, 2);
+PagedItemListSchema.parse(mdLatestPage2);
+assert.ok(mdLastRequestedUrl.includes("/api/manga/section/latest-updates"));
+assert.equal(mdLastRequestedParams?.page, 2);
+
+// Filters, Sorting & O(1) Preference Filtering
+const mdFilters = await mdRunner.getSearchFilters();
+assert.equal(mdFilters.length, 6);
+for (const f of mdFilters) {
+  SearchFilterSchema.parse(f);
+}
+const mdSortOpts = await mdRunner.getSortOptions();
+SortOptionsSchema.parse(mdSortOpts);
+assert.equal(mdSortOpts.disableOrdering, false);
+
+await mdRunner.onFormSubmitted("settings", {
+  mangadot_pref_content_ratings: { include: ["safe", "suggestive"], exclude: [] },
+  mangadot_pref_excluded_genres: { include: ["Horror"], exclude: [] },
+  mangadot_pref_enabled_formats: {
+    include: ["Manga", "Manhwa"],
+    exclude: [],
+  },
+});
+
+const mdSearchFiltered = await mdRunner.getSearchResults(
+  {
+    query: "overgeared",
+    sort: { key: "tracked", ascending: false },
+    filters: {
+      status: "Ongoing",
+      origin: "KR",
+      longstrip: true,
+      genres: { include: ["Action"], exclude: ["Harem"] },
+      tags: { include: ["Swordplay"], exclude: ["Gore"] },
+    },
+  },
+  1
+);
+PagedItemListSchema.parse(mdSearchFiltered);
+assert.ok(mdLastRequestedUrl.includes("/api/search"));
+assert.equal(mdLastRequestedParams?.search, "overgeared");
+assert.equal(mdLastRequestedParams?.sortBy, "tracked");
+assert.equal(mdLastRequestedParams?.sortOrder, "desc");
+assert.equal(mdLastRequestedParams?.status, "Ongoing");
+assert.equal(mdLastRequestedParams?.origin, "KR");
+assert.equal(mdLastRequestedParams?.format, "longstrip");
+assert.ok(String(mdLastRequestedParams?.genres).includes("Action"));
+assert.ok(String(mdLastRequestedParams?.genres).includes("-Horror"));
+assert.ok(String(mdLastRequestedParams?.tags).includes("Swordplay"));
+assert.equal(mdLastRequestedParams?.hide_adult, "1");
+assert.equal(
+  mdSearchFiltered.items.length,
+  2,
+  "O(1) client-side filtering must keep only safe KR items without Horror"
+);
+assert.equal(mdSearchFiltered.items[0].title, "Overgeared");
+
+// Deep linking, Content, Chapters & Chapter Cache Buffer
+assert.equal(mdRunner.canResolveUrl("https://mangadot.net/manga/47"), true);
+assert.equal(mdRunner.canResolveUrl("https://mangadot.net/series/47/overgeared"), true);
+assert.equal(mdRunner.canResolveUrl("https://en.mangadot.net/manga/47"), true);
+assert.equal(mdRunner.canResolveUrl("https://example.com/manga/47"), false);
+
+const mdContent = await mdRunner.resolveUrl("https://mangadot.net/series/47/overgeared");
+ContentSchema.parse(mdContent);
+assert.equal(mdContent.webUrl, "https://mangadot.net/manga/47");
+assert.equal(mdContent.title, "Overgeared");
+assert.equal(mdContent.credits.length, 2);
+assert.equal(mdContent.credits[0].name, "LEE Dong Wook/ PARK Saenal");
+assert.equal(mdContent.credits[1].name, "REDICE Studio");
+assert.equal(mdContent.additionalDetails.Format, "Manhwa");
+assert.equal(mdContent.additionalDetails.Status, "Ongoing");
+assert.equal(mdContent.additionalDetails.Released, "2020");
+assert.ok(mdContent.additionalTitles.includes("Temppal"));
+assert.ok(mdContent.additionalTitles.includes("템빨"));
+
+// Chapters with PostgreSQL timestamp parsing & scanlator whitelist prioritization
+await mdRunner.onFormSubmitted("settings", {
+  mangadot_pref_deduplicate_chapters: true,
+  mangadot_pref_scanlator_whitelist: "Tapas, Asura",
+});
+const mdChapters = await mdRunner.getChapters("47");
+assert.equal(mdChapters.length, 2);
+for (const ch of mdChapters) {
+  ChapterSchema.parse(ch);
+}
+assert.equal(mdChapters[0].id, "scraper:777001");
+assert.equal(mdChapters[0].number, 2);
+assert.ok(mdChapters[0].date instanceof Date);
+assert.equal(mdChapters[1].id, "user:1384214");
+assert.equal(mdChapters[1].number, 1);
+assert.equal(mdChapters[1].volume, 1);
+
+// Chapter page cache buffer & dual source (user: vs scraper:) endpoints
+mdImagesFetchCount = 0;
+const mdPages1 = await mdRunner.getChapterPages("47", "user:1384214");
+assert.equal(mdImagesFetchCount, 1);
+assert.equal(mdPages1.length, 2);
+for (const p of mdPages1) {
+  ChapterPageSchema.parse(p);
+  assert.ok(p.url.startsWith("https://"));
+}
+assert.equal(
+  mdPages1[0].url,
+  "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
+);
+
+// Mutate returned page to verify cache returns defensive clones
+mdPages1[0].url = "https://mutated.invalid/test.webp";
+const mdPages2 = await mdRunner.getChapterPages("47", "user:1384214");
+assert.equal(mdImagesFetchCount, 1, "5m cache buffer must avoid duplicate network fetch");
+assert.equal(
+  mdPages2[0].url,
+  "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
+);
+
+// Scraper chapter route
+const mdScraperPages = await mdRunner.getChapterPages("47", "scraper:777001");
+assert.equal(mdImagesFetchCount, 2);
+assert.equal(mdScraperPages.length, 2);
+assert.equal(
+  mdScraperPages[1].url,
+  "https://mangadot.net/chapters/manga_47/scraper_777001/002.webp"
+);
+
+// invalidatePreferencesCache() clears chapter page cache
+mdRunner.invalidatePreferencesCache();
+await mdRunner.getChapterPages("47", "user:1384214");
+assert.equal(mdImagesFetchCount, 3, "invalidatePreferencesCache() must clear chapter page buffer");
+
+// Off mode bypasses cache
+await mdRunner.onFormSubmitted("settings", { chapter_cache_buffer: "off" });
+await mdRunner.getChapterPages("47", "user:1384214");
+await mdRunner.getChapterPages("47", "user:1384214");
+assert.equal(mdImagesFetchCount, 5, "chapter_cache_buffer='off' must not cache pages");
+
+// CloudflareError propagation check
+await assert.rejects(
+  async () => mdRunner.getChapterPages("47", "user:999403"),
+  (err) => err instanceof mdContext.CloudflareError
+);
+
+// Preference memoization check (ObjectStore queried once per lifecycle)
+mdRunner.invalidatePreferencesCache();
+mdObjectStoreQueryCount = 0;
+await mdRunner.getHomePage();
+await mdRunner.getItemPage("home", 1);
+const mdCountAfterHome = mdObjectStoreQueryCount;
+await mdRunner.getSearchResults({ query: "test" }, 1);
+assert.equal(
+  mdObjectStoreQueryCount,
+  mdCountAfterHome,
+  "Preferences must remain memoized across requests without re-reading ObjectStore"
+);
+
+console.log("PASS: MangaDotNet (org.mangadot v1.0) verified in isolated JSC VM.");
 
 console.log("=== ALL ISOLATED JAVASCRIPTCORE TESTS PASSED ===");

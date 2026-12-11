@@ -1,6 +1,6 @@
 {
   "catalogVersion": 2,
-  "generatedAt": "2026-12-08T16:06:27.644Z",
+  "generatedAt": "2026-12-11T15:44:54.322Z",
   "listName": "Atsumaru Source",
   "sources": [
     {
@@ -37,6 +37,21 @@
       "path": "org.imhentai",
       "variantId": "org.imhentai",
       "sourceId": "org.imhentai",
+      "environment": "jsc"
+    },
+    {
+      "id": "org.mangadot",
+      "name": "MangaDotNet",
+      "version": 1,
+      "website": "https://mangadot.net",
+      "rating": 0,
+      "thumbnail": "mangadot.png",
+      "languages": [
+        "en"
+      ],
+      "path": "org.mangadot",
+      "variantId": "org.mangadot",
+      "sourceId": "org.mangadot",
       "environment": "jsc"
     },
     {

@@ -28,7 +28,7 @@ if (fs.existsSync(distSourcesDir)) {
   }
 }
 
-// 2. Ensure assets/ and dist/assets/ contain Atsu.png, imhentai.png, novelfull.png, and weebcentral.png
+// 2. Ensure assets/ and dist/assets/ contain Atsu.png, imhentai.png, novelfull.png, weebcentral.png, and mangadot.png
 const assetsDir = path.join(root, "assets");
 const distAssetsDir = path.join(root, "dist", "assets");
 if (!fs.existsSync(distAssetsDir)) {
@@ -40,6 +40,7 @@ const srcNovelfullPng = fs.existsSync(path.join(assetsDir, "novelfull.png"))
   ? path.join(assetsDir, "novelfull.png")
   : path.join(assetsDir, "NovelFull.png");
 const srcWeebcentralPng = path.join(assetsDir, "weebcentral.png");
+const srcMangadotPng = path.join(assetsDir, "mangadot.png");
 
 if (fs.existsSync(srcAtsuPng) && !fs.existsSync(srcImhentaiPng)) {
   fs.copyFileSync(srcAtsuPng, srcImhentaiPng);
@@ -64,8 +65,11 @@ if (fs.existsSync(srcWeebcentralPng)) {
     path.join(distAssetsDir, "weebcentral.png")
   );
 }
+if (fs.existsSync(srcMangadotPng)) {
+  fs.copyFileSync(srcMangadotPng, path.join(distAssetsDir, "mangadot.png"));
+}
 
-// 3. Normalize dist/sources.json to catalog manifest schema for moe.atsu, org.imhentai, org.novelfull, and org.weebcentral
+// 3. Normalize dist/sources.json to catalog manifest schema for moe.atsu, org.imhentai, org.novelfull, org.weebcentral, and org.mangadot
 if (fs.existsSync(sourcesJsonPath)) {
   const data = JSON.parse(fs.readFileSync(sourcesJsonPath, "utf8"));
   if (Array.isArray(data.sources)) {
@@ -109,6 +113,18 @@ if (fs.existsSync(sourcesJsonPath)) {
         cleanSource.path = "org.weebcentral";
         cleanSource.variantId = "org.weebcentral";
         cleanSource.sourceId = "org.weebcentral";
+        cleanSource.environment = "jsc";
+      } else if (sourceKey === "org.mangadot") {
+        cleanSource.id = "org.mangadot";
+        cleanSource.name = "MangaDotNet";
+        cleanSource.version = 1.0;
+        cleanSource.website = "https://mangadot.net";
+        cleanSource.rating = 0;
+        cleanSource.thumbnail = "mangadot.png";
+        cleanSource.languages = ["en"];
+        cleanSource.path = "org.mangadot";
+        cleanSource.variantId = "org.mangadot";
+        cleanSource.sourceId = "org.mangadot";
         cleanSource.environment = "jsc";
       } else {
         cleanSource.id = "moe.atsu";
