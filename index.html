@@ -3,63 +3,1145 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Add to Suwatte</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Suwatte Source Repository — browse available sources and add the source list to Suwatte on iOS and iPadOS.">
+  <title>Suwatte Source Repository</title>
   <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elevated: #121826;
+      --bg-elevated-hover: #171f30;
+      --bg-subtle: rgba(255, 255, 255, 0.035);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f6fc;
+      --text-secondary: #9aa7bd;
+      --text-muted: #6f7c93;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-glow: rgba(59, 130, 246, 0.22);
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.12);
+      --success-border: rgba(34, 197, 94, 0.3);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.3);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.12);
+      --danger-border: rgba(244, 63, 94, 0.3);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(59, 130, 246, 0.16), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 85% 0%, rgba(16, 185, 129, 0.08), transparent 60%);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(180deg, rgba(22, 30, 46, 0.92), rgba(18, 24, 38, 0.92));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 36px 32px 28px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 16px;
+    }
+
+    .hero-eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #60a5fa;
+      box-shadow: 0 0 8px rgba(96, 165, 250, 0.8);
+    }
+
+    .hero-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.75rem, 3.6vw, 2.4rem);
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      max-width: 640px;
+      color: var(--text-secondary);
+      font-size: 0.98rem;
+    }
+
+    .hero-actions {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 90vh;
-      margin: 0;
-      background-color: #0d1117;
-      color: #ffffff;
-      text-align: center;
-      padding: 20px;
-    }
-    .card {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      padding: 32px 24px;
-      max-width: 400px;
-      width: 100%;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    }
-    h2 { margin-top: 0; font-size: 1.4rem; }
-    p { color: #8b949e; font-size: 0.95rem; line-height: 1.5; }
-    .btn {
-      display: inline-block;
-      margin-top: 20px;
-      background-color: #238636;
-      color: #ffffff;
-      padding: 12px 24px;
-      border-radius: 8px;
-      text-decoration: none;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.94rem;
       font-weight: 600;
-      font-size: 1rem;
+      line-height: 1.2;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 6px 18px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary.is-copied {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: #86efac;
+    }
+
+    .btn-sm {
+      padding: 8px 13px;
+      font-size: 0.84rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Manifest URL bar + Instructions */
+    .hero-meta-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+    }
+
+    .meta-panel {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+
+    .meta-panel-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .manifest-url {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .install-steps {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    .install-steps li + li {
+      margin-top: 4px;
+    }
+
+    .install-steps strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Catalog Section */
+    .catalog-section {
+      margin-top: 34px;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px 16px;
+      margin-bottom: 18px;
+    }
+
+    .section-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.22rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .catalog-updated {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Grid */
+    .sources-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    /* Source Card */
+    .source-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .source-card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-elevated-hover);
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .source-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .source-thumb-wrap {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .source-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .source-thumb-fallback {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #93c5fd;
+      letter-spacing: -0.02em;
+      user-select: none;
+    }
+
+    .source-identity {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .source-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .source-name {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .source-id {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .source-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .badge-version {
+      font-family: var(--font-mono);
+      color: #cbd5e1;
+    }
+
+    .badge-safe {
+      color: #86efac;
+      background: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .badge-mature {
+      color: #fcd34d;
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .badge-nsfw {
+      color: #fda4af;
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+
+    .source-card-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .source-website {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .source-website:hover {
+      color: #93c5fd;
+    }
+
+    .source-website:focus-visible {
+      outline: 2px solid #93c5fd;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .source-website svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .source-card-footer-spacer {
+      flex: 1;
+    }
+
+    /* Loading & Status States */
+    .state-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    .state-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+
+    .state-card p {
+      margin: 0 auto;
+      max-width: 540px;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .state-card .state-actions {
+      margin-top: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .skeleton-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    .skeleton-row {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .skeleton-block {
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite linear;
+      border-radius: 8px;
+    }
+
+    .skeleton-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+
+    .skeleton-lines {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skeleton-line-lg {
+      height: 16px;
+      width: 65%;
+    }
+
+    .skeleton-line-sm {
+      height: 12px;
+      width: 45%;
+    }
+
+    .skeleton-pills {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .skeleton-pill {
+      height: 22px;
+      width: 64px;
+      border-radius: 999px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Footer */
+    .page-footer {
+      margin-top: 44px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 16px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .page-footer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .page-footer a:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 720px) {
+      .container {
+        padding: 20px 14px 48px;
+      }
+
+      .hero {
+        padding: 24px 18px 20px;
+      }
+
+      .hero-meta-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-actions .btn {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn,
+      .source-card {
+        transition: none;
+      }
+
+      .skeleton-block {
+        animation: none;
+      }
     }
   </style>
-  <script>
-    const deepLink = "suwatte://add-source-list?url=https://asianpockyz.github.io/suwatte-src/sources.json";
-    
-    // Automatically trigger deep-link prompt when opened on iOS
-    window.onload = function() {
-      window.location.href = deepLink;
-    };
-  </script>
 </head>
 <body>
-  <div class="card">
-    <h2>Suwatte Source Repository</h2>
-    <p>Opening Suwatte to install this source list...</p>
-    <a class="btn" href="suwatte://add-source-list?url=https://asianpockyz.github.io/suwatte-src/sources.json">
-      Open in Suwatte
-    </a>
-    <p style="margin-top: 24px; font-size: 0.8rem;">
-      If Suwatte didn't open automatically, tap the button above.
-    </p>
-  </div>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-eyebrow">
+        <span class="hero-eyebrow-dot" aria-hidden="true"></span>
+        Suwatte Source List
+      </div>
+      <h1 id="repo-title" class="hero-title">Suwatte Source Repository</h1>
+      <p class="hero-subtitle">
+        Browse the sources in this catalog and add the repository to Suwatte on iOS or iPadOS with one tap.
+      </p>
+
+      <div class="hero-actions">
+        <a
+          class="btn btn-primary"
+          href="suwatte://add-source-list?url=https%3A%2F%2Fasianpockyz.github.io%2Fsuwatte-src%2Fsources.json"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          Add Source List to Suwatte
+        </a>
+        <button id="copy-url-btn" class="btn btn-secondary" type="button">
+          <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="copy-btn-label">Copy Manifest URL</span>
+        </button>
+      </div>
+
+      <div class="hero-meta-grid">
+        <div class="meta-panel">
+          <div class="meta-panel-label">Manifest URL</div>
+          <code id="manifest-url-text" class="manifest-url">https://asianpockyz.github.io/suwatte-src/sources.json</code>
+        </div>
+        <div class="meta-panel">
+          <div class="meta-panel-label">Manual Setup (iOS / iPadOS)</div>
+          <ol class="install-steps">
+            <li>Open <strong>Suwatte</strong> and go to <strong>Settings &rarr; Sources &rarr; Source Lists</strong>.</li>
+            <li>Tap <strong>Add Source List</strong> and paste the manifest URL above.</li>
+          </ol>
+        </div>
+      </div>
+      <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
+    </header>
+
+    <section class="catalog-section" aria-labelledby="catalog-heading">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 id="catalog-heading" class="section-title">Available Sources</h2>
+          <span id="source-count" class="count-pill" hidden></span>
+        </div>
+        <span id="catalog-updated" class="catalog-updated" hidden></span>
+      </div>
+
+      <div id="catalog-root" aria-live="polite">
+        <div class="sources-grid" aria-label="Loading sources">
+          <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-row">
+              <div class="skeleton-block skeleton-thumb"></div>
+              <div class="skeleton-lines">
+                <div class="skeleton-block skeleton-line-lg"></div>
+                <div class="skeleton-block skeleton-line-sm"></div>
+              </div>
+            </div>
+            <div class="skeleton-pills">
+              <div class="skeleton-block skeleton-pill"></div>
+              <div class="skeleton-block skeleton-pill"></div>
+            </div>
+          </div>
+          <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-row">
+              <div class="skeleton-block skeleton-thumb"></div>
+              <div class="skeleton-lines">
+                <div class="skeleton-block skeleton-line-lg"></div>
+                <div class="skeleton-block skeleton-line-sm"></div>
+              </div>
+            </div>
+            <div class="skeleton-pills">
+              <div class="skeleton-block skeleton-pill"></div>
+              <div class="skeleton-block skeleton-pill"></div>
+            </div>
+          </div>
+          <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-row">
+              <div class="skeleton-block skeleton-thumb"></div>
+              <div class="skeleton-lines">
+                <div class="skeleton-block skeleton-line-lg"></div>
+                <div class="skeleton-block skeleton-line-sm"></div>
+              </div>
+            </div>
+            <div class="skeleton-pills">
+              <div class="skeleton-block skeleton-pill"></div>
+              <div class="skeleton-block skeleton-pill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>Powered by Suwatte Catalog v2</span>
+      <a href="./sources.json">View raw sources.json</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MANIFEST_URL = "https://asianpockyz.github.io/suwatte-src/sources.json";
+      const DEEP_LINK_URL =
+        "suwatte://add-source-list?url=https%3A%2F%2Fasianpockyz.github.io%2Fsuwatte-src%2Fsources.json";
+      const FALLBACK_TITLE = "Suwatte Source Repository";
+
+      const repoTitleEl = document.getElementById("repo-title");
+      const copyBtn = document.getElementById("copy-url-btn");
+      const copyBtnLabel = document.getElementById("copy-btn-label");
+      const copyStatus = document.getElementById("copy-status");
+      const catalogRoot = document.getElementById("catalog-root");
+      const sourceCountEl = document.getElementById("source-count");
+      const catalogUpdatedEl = document.getElementById("catalog-updated");
+
+      let copyResetTimer = null;
+
+      function setCopyFeedback(success) {
+        if (copyResetTimer) {
+          clearTimeout(copyResetTimer);
+        }
+        if (success) {
+          copyBtn.classList.add("is-copied");
+          copyBtnLabel.textContent = "Copied Manifest URL";
+          copyStatus.textContent = "Manifest URL copied to clipboard.";
+        } else {
+          copyBtn.classList.remove("is-copied");
+          copyBtnLabel.textContent = "Copy Failed";
+          copyStatus.textContent = "Could not copy automatically. Please copy the manifest URL manually.";
+        }
+        copyResetTimer = setTimeout(function () {
+          copyBtn.classList.remove("is-copied");
+          copyBtnLabel.textContent = "Copy Manifest URL";
+          copyStatus.textContent = "";
+        }, 2200);
+      }
+
+      function copyWithFallback(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          return navigator.clipboard.writeText(text).then(
+            function () {
+              return true;
+            },
+            function () {
+              return fallbackExecCommandCopy(text);
+            }
+          );
+        }
+        return Promise.resolve(fallbackExecCommandCopy(text));
+      }
+
+      function fallbackExecCommandCopy(text) {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.top = "-9999px";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (err) {
+          copied = false;
+        }
+        document.body.removeChild(textarea);
+        return copied;
+      }
+
+      copyBtn.addEventListener("click", function () {
+        copyWithFallback(MANIFEST_URL).then(setCopyFeedback);
+      });
+
+      function sanitizeHttpUrl(raw) {
+        if (typeof raw !== "string" || !raw.trim()) return null;
+        try {
+          const parsed = new URL(raw.trim());
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            return parsed;
+          }
+        } catch (err) {
+          return null;
+        }
+        return null;
+      }
+
+      function sanitizeThumbnailFile(raw) {
+        if (typeof raw !== "string") return null;
+        const cleaned = raw.trim().replace(/^(\.\/|\/)?assets\//i, "");
+        if (!cleaned || cleaned.includes("/") || cleaned.includes("\\") || cleaned.includes("..")) {
+          return null;
+        }
+        return "./assets/" + encodeURIComponent(cleaned);
+      }
+
+      function getRatingMeta(rating) {
+        if (rating === 0 || rating === "0") {
+          return { label: "Safe", className: "badge-safe" };
+        }
+        if (rating === 1 || rating === "1") {
+          return { label: "Mature", className: "badge-mature" };
+        }
+        if (rating === 2 || rating === "2") {
+          return { label: "NSFW", className: "badge-nsfw" };
+        }
+        return null;
+      }
+
+      function formatVersion(version) {
+        if (typeof version === "number" && Number.isFinite(version)) {
+          return Number.isInteger(version) ? "v" + version + ".0" : "v" + version;
+        }
+        if (typeof version === "string" && version.trim()) {
+          const trimmed = version.trim();
+          return trimmed.startsWith("v") ? trimmed : "v" + trimmed;
+        }
+        return null;
+      }
+
+      function formatLanguages(languages) {
+        if (!Array.isArray(languages)) return null;
+        const normalized = languages
+          .filter(function (lang) {
+            return typeof lang === "string" && lang.trim().length > 0;
+          })
+          .map(function (lang) {
+            return lang.trim().toUpperCase();
+          });
+        if (normalized.length === 0) return null;
+        if (normalized.length <= 3) {
+          return normalized.join(" · ");
+        }
+        return normalized.slice(0, 2).join(" · ") + " +" + (normalized.length - 2);
+      }
+
+      function createExternalIcon() {
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+
+        const path1 = document.createElementNS(svgNS, "path");
+        path1.setAttribute("d", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6");
+        const poly = document.createElementNS(svgNS, "polyline");
+        poly.setAttribute("points", "15 3 21 3 21 9");
+        const line = document.createElementNS(svgNS, "line");
+        line.setAttribute("x1", "10");
+        line.setAttribute("y1", "14");
+        line.setAttribute("x2", "21");
+        line.setAttribute("y2", "3");
+
+        svg.appendChild(path1);
+        svg.appendChild(poly);
+        svg.appendChild(line);
+        return svg;
+      }
+
+      function buildFallbackThumb(name) {
+        const span = document.createElement("span");
+        span.className = "source-thumb-fallback";
+        span.setAttribute("aria-hidden", "true");
+        const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+        span.textContent = initial;
+        return span;
+      }
+
+      function createSourceCard(source) {
+        const name =
+          typeof source.name === "string" && source.name.trim()
+            ? source.name.trim()
+            : typeof source.id === "string" && source.id.trim()
+              ? source.id.trim()
+              : "Unnamed Source";
+
+        const id =
+          typeof source.id === "string" && source.id.trim()
+            ? source.id.trim()
+            : typeof source.sourceId === "string" && source.sourceId.trim()
+              ? source.sourceId.trim()
+              : "";
+
+        const variantId =
+          typeof source.variantId === "string" && source.variantId.trim()
+            ? source.variantId.trim()
+            : "";
+
+        const card = document.createElement("article");
+        card.className = "source-card";
+
+        const top = document.createElement("div");
+        top.className = "source-card-top";
+
+        const thumbWrap = document.createElement("div");
+        thumbWrap.className = "source-thumb-wrap";
+
+        const thumbUrl = sanitizeThumbnailFile(source.thumbnail);
+        if (thumbUrl) {
+          const img = document.createElement("img");
+          img.className = "source-thumb";
+          img.src = thumbUrl;
+          img.alt = name + " icon";
+          img.loading = "lazy";
+          img.decoding = "async";
+          img.addEventListener("error", function () {
+            thumbWrap.textContent = "";
+            thumbWrap.appendChild(buildFallbackThumb(name));
+          });
+          thumbWrap.appendChild(img);
+        } else {
+          thumbWrap.appendChild(buildFallbackThumb(name));
+        }
+
+        const identity = document.createElement("div");
+        identity.className = "source-identity";
+
+        const nameRow = document.createElement("div");
+        nameRow.className = "source-name-row";
+
+        const titleEl = document.createElement("h3");
+        titleEl.className = "source-name";
+        titleEl.textContent = name;
+        titleEl.title = name;
+        nameRow.appendChild(titleEl);
+        identity.appendChild(nameRow);
+
+        if (id || variantId) {
+          const idEl = document.createElement("div");
+          idEl.className = "source-id";
+          idEl.textContent =
+            id && variantId && variantId !== id ? id + " (" + variantId + ")" : id || variantId;
+          identity.appendChild(idEl);
+        }
+
+        top.appendChild(thumbWrap);
+        top.appendChild(identity);
+        card.appendChild(top);
+
+        const badges = document.createElement("div");
+        badges.className = "source-badges";
+
+        const versionText = formatVersion(source.version);
+        if (versionText) {
+          const verBadge = document.createElement("span");
+          verBadge.className = "badge badge-version";
+          verBadge.textContent = versionText;
+          badges.appendChild(verBadge);
+        }
+
+        const ratingMeta = getRatingMeta(source.rating);
+        if (ratingMeta) {
+          const ratingBadge = document.createElement("span");
+          ratingBadge.className = "badge " + ratingMeta.className;
+          ratingBadge.textContent = ratingMeta.label;
+          badges.appendChild(ratingBadge);
+        }
+
+        const langsText = formatLanguages(source.languages);
+        if (langsText) {
+          const langBadge = document.createElement("span");
+          langBadge.className = "badge";
+          langBadge.textContent = langsText;
+          if (Array.isArray(source.languages) && source.languages.length > 3) {
+            langBadge.title = source.languages.join(", ").toUpperCase();
+          }
+          badges.appendChild(langBadge);
+        }
+
+        if (badges.childNodes.length > 0) {
+          card.appendChild(badges);
+        }
+
+        const footer = document.createElement("div");
+        footer.className = "source-card-footer";
+
+        const websiteUrl = sanitizeHttpUrl(source.website);
+        if (websiteUrl) {
+          const siteLink = document.createElement("a");
+          siteLink.className = "source-website";
+          siteLink.href = websiteUrl.href;
+          siteLink.target = "_blank";
+          siteLink.rel = "noopener noreferrer";
+          siteLink.title = websiteUrl.href;
+          siteLink.appendChild(createExternalIcon());
+          const hostText = document.createElement("span");
+          hostText.textContent = websiteUrl.hostname.replace(/^www\./, "");
+          siteLink.appendChild(hostText);
+          footer.appendChild(siteLink);
+        } else {
+          const spacer = document.createElement("span");
+          spacer.className = "source-card-footer-spacer";
+          footer.appendChild(spacer);
+        }
+
+        const addBtn = document.createElement("a");
+        addBtn.className = "btn btn-secondary btn-sm";
+        addBtn.href = DEEP_LINK_URL;
+        addBtn.textContent = "Add in Suwatte";
+        footer.appendChild(addBtn);
+
+        card.appendChild(footer);
+        return card;
+      }
+
+      function renderEmptyState() {
+        catalogRoot.textContent = "";
+        const box = document.createElement("div");
+        box.className = "state-card";
+
+        const heading = document.createElement("h3");
+        heading.textContent = "No sources listed yet";
+
+        const body = document.createElement("p");
+        body.textContent =
+          "The manifest loaded successfully, but it does not contain any sources right now.";
+
+        box.appendChild(heading);
+        box.appendChild(body);
+        catalogRoot.appendChild(box);
+      }
+
+      function renderErrorState(isFileProtocol) {
+        catalogRoot.textContent = "";
+        const box = document.createElement("div");
+        box.className = "state-card";
+
+        const heading = document.createElement("h3");
+        heading.textContent = "Unable to load sources.json";
+
+        const body = document.createElement("p");
+        body.textContent = isFileProtocol
+          ? "Browsers block fetching ./sources.json when opening this page directly from disk (file://). Open the GitHub Pages URL or serve the folder over HTTP to preview the catalog—you can still copy the manifest URL or add the list to Suwatte above."
+          : "Could not fetch the source catalog right now. You can retry below, or still use the Add Source List and Copy Manifest URL buttons above.";
+
+        const actions = document.createElement("div");
+        actions.className = "state-actions";
+
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "btn btn-secondary btn-sm";
+        retryBtn.textContent = "Retry";
+        retryBtn.addEventListener("click", loadCatalog);
+        actions.appendChild(retryBtn);
+
+        box.appendChild(heading);
+        box.appendChild(body);
+        box.appendChild(actions);
+        catalogRoot.appendChild(box);
+      }
+
+      function loadCatalog() {
+        fetch("./sources.json", { cache: "no-store" })
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            const listName =
+              data && typeof data.listName === "string" && data.listName.trim()
+                ? data.listName.trim()
+                : FALLBACK_TITLE;
+            repoTitleEl.textContent = listName;
+            document.title = listName + " — Suwatte";
+
+            if (data && typeof data.generatedAt === "string") {
+              const parsedDate = new Date(data.generatedAt);
+              if (!Number.isNaN(parsedDate.getTime())) {
+                catalogUpdatedEl.textContent =
+                  "Updated " +
+                  parsedDate.toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  });
+                catalogUpdatedEl.hidden = false;
+              }
+            }
+
+            const sources = data && Array.isArray(data.sources) ? data.sources : [];
+            sourceCountEl.textContent =
+              sources.length === 1 ? "1 source" : sources.length + " sources";
+            sourceCountEl.hidden = false;
+
+            if (sources.length === 0) {
+              renderEmptyState();
+              return;
+            }
+
+            const grid = document.createElement("div");
+            grid.className = "sources-grid";
+            const fragment = document.createDocumentFragment();
+            for (let i = 0; i < sources.length; i++) {
+              const item = sources[i];
+              if (item && typeof item === "object") {
+                fragment.appendChild(createSourceCard(item));
+              }
+            }
+            grid.appendChild(fragment);
+
+            catalogRoot.textContent = "";
+            catalogRoot.appendChild(grid);
+          })
+          .catch(function () {
+            renderErrorState(window.location.protocol === "file:");
+          });
+      }
+
+      loadCatalog();
+    })();
+  </script>
 </body>
 </html>
