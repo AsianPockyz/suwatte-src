@@ -21,13 +21,14 @@ This file is the shared, authoritative operational guide for any AI coding agent
 - `src/sources/` — Active TypeScript source runners (note: `src/runners/` has been retired and does not exist):
   - `src/sources/moe.atsu/` — **Atsumaru** (manga + novel JSON API & Typesense search, connection browsing modes, optional numeric filename page sorting)
   - `src/sources/org.imhentai/` — **IMHentai** (HTML scraping + E-Hentai discovery)
+  - `src/sources/org.mangadot/` — **MangaDotNet** (`constants.ts`, `types.ts`, `api.ts`, `filters.ts`, `preferences.ts`, `index.ts`; JSON API & Elasticsearch search, connection browsing modes, chapter cache buffer, chapter deduplication)
   - `src/sources/org.novelfull/` — **NovelFull** (HTML scraping for text novels with chapter HTML sanitization & smart typography)
   - `src/sources/org.weebcentral/` — **Weeb Central** (HTML scraping, connection browsing modes, chapter cache buffer)
 - `vendor/cheerio/` — Vendored, JSC-safe Cheerio implementation (`index.js`, `index.d.ts`, `package.json`), wired in `package.json` as `"cheerio": "file:vendor/cheerio"`.
 - `scripts/postbuild.cjs` — Post-build synchronization and catalog normalization script.
 - `sources/` — Tracked compiled `.stt` bundles served by GitHub Pages.
 - `sources.json` — Tracked root catalog v2 manifest served by GitHub Pages.
-- `assets/` — Tracked source icons (`Atsu.png`, `imhentai.png`, `novelfull.png`, `weebcentral.png`).
+- `assets/` — Tracked source icons (`Atsu.png`, `imhentai.png`, `mangadot.png`, `novelfull.png`, `weebcentral.png`).
 - `index.html` & `.nojekyll` — GitHub Pages landing page (iOS deep-link `suwatte://add-source-list?url=https://asianpockyz.github.io/suwatte-src/sources.json`) and Jekyll bypass marker.
 - `test-jsc.mjs`, `test-qa-imhentai.mjs`, `test-qa-novelfull.mjs` — Isolated `node:vm` test harnesses validating compiled `.stt` bundles against `@suwatte/toolchain` schemas.
 - `dist/` & `__temp__/` — Gitignored build output and temporary scratch directories (see `.gitignore`).
@@ -38,8 +39,21 @@ This file is the shared, authoritative operational guide for any AI coding agent
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `moe.atsu` | Atsumaru | `3.2` | `1` | `Atsu.png` | `node test-jsc.mjs` |
 | `org.imhentai` | IMHentai | `1.9` | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
+| `org.mangadot` | MangaDotNet | `1` (`1.0`) | `0` | `mangadot.png` | `node test-jsc.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
 | `org.weebcentral` | Weeb Central | `1` (`1.0`) | `0` | `weebcentral.png` | `node test-jsc.mjs` |
+
+### MangaDotNet (`org.mangadot`) Notes & Gotchas
+
+- **Verified `https://mangadot.net` API Endpoints:**
+  - Sections: `GET /api/manga/section/{most-tracked,latest-updates,top-rated,recently-added}?page=&limit=`
+  - Search: `GET /api/search` (Elasticsearch-backed: `search`, `page`, `limit`, `lang`, `sortBy`, `sortOrder`, `genres`, `tags`, `origin`, `status`, `format=longstrip`, `content_rating`, `hide_adult`)
+  - Details & Chapters: `GET /api/manga/{id}` and `GET /api/manga/{id}/chapters/list` (note: `/api/manga/{id}/chapters` returns `401`)
+  - Chapter Pages: `GET /api/uploads/{id}/images` (`user:` chapters) and `GET /api/chapters/{id}/images` (`scraper:` chapters); relative `/uploads/...` and `/chapters/...` image paths must be resolved to `https://mangadot.net/...`
+- **Parsing & Runtime Quirks:**
+  - `authors`/`artists` may arrive as JSON-encoded string arrays; `date_added` uses PostgreSQL timestamps that must be normalized to ISO-8601 for JSC `Date` parsing.
+  - Catalog/filter breadth is lighter than Atsumaru (comic origins `JP`/`KR`/`CN`/`EN`, no novel text chapters) and can hit rate-limit/background update contention if polled aggressively.
+- **Build & Test Wiring:** `scripts/postbuild.cjs` syncs `assets/mangadot.png` and normalizes `org.mangadot` (`1.0`, `en`), and `test-jsc.mjs` validates the compiled `org.mangadot.stt` bundle and manifest entry.
 
 ### Two-Stage Build & GitHub Pages Delivery
 
@@ -49,7 +63,7 @@ Running `npm run build` executes two stages:
 1. **`suwatte build`:** Compiles each `src/sources/<id>/` runner into gitignored `dist/sources/<id>.stt` and generates `dist/sources.json` (alongside `dist/catalog.js`, `dist/index.html`, `dist/main.css`).
 2. **`postbuild` (`node scripts/postbuild.cjs`):**
    - Copies compiled `dist/sources/*.stt` into both `dist/<id>.stt` and tracked root `sources/<id>.stt` (byte-compared before writing).
-   - Syncs `assets/{Atsu,imhentai,novelfull,weebcentral}.png` into `dist/assets/` (normalizing `NovelFull.png` -> `novelfull.png` if needed).
+   - Syncs `assets/{Atsu,imhentai,mangadot,novelfull,weebcentral}.png` into `dist/assets/` (normalizing `NovelFull.png` -> `novelfull.png` if needed).
    - Normalizes `dist/sources.json` to the catalog v2 schema (`id`, `name`, `version`, `website`, `rating`, `thumbnail`, `languages`, `path`, `variantId`, `sourceId`, `environment: "jsc"`), strips `minSupportedAppVersion`, and writes the exact same JSON to both `dist/sources.json` and tracked root `sources.json`.
 
 > **Critical Pitfall (`scripts/postbuild.cjs`):** `scripts/postbuild.cjs` explicitly hardcodes per-source manifest overrides (including `version`) and falls back to `moe.atsu` in its `else` branch.
@@ -80,14 +94,14 @@ Running `npm run build` executes two stages:
 ### Manifest & Version Rules
 - Keep source `version` values as **numeric floats or integers** (e.g., `2.9`, `1.9`, `2.0`, `1.0`)—never semver strings (`"2.9.0"`).
 - Always bump the numeric version (in both `constants.ts` and `scripts/postbuild.cjs`) on shipped source changes so Suwatte detects updates.
-- Preserve exact `id`, `sourceId`, `variantId`, `path`, and case-exact `thumbnail` filenames (`Atsu.png`, `imhentai.png`, `novelfull.png`, `weebcentral.png`).
+- Preserve exact `id`, `sourceId`, `variantId`, `path`, and case-exact `thumbnail` filenames (`Atsu.png`, `imhentai.png`, `mangadot.png`, `novelfull.png`, `weebcentral.png`).
 - **Never add restrictive `minSupportedAppVersion` gates** (`scripts/postbuild.cjs` explicitly deletes `minSupportedAppVersion`).
 
 ---
 
 ## 4. Scope Isolation & Performance Habits
 
-- **Target-Only Edits:** Keep changes strictly isolated to the target runner directory (`src/sources/moe.atsu/`, `src/sources/org.imhentai/`, `src/sources/org.novelfull/`, or `src/sources/org.weebcentral/`) unless explicitly asked to modify shared infrastructure (`scripts/postbuild.cjs`, `vendor/cheerio/`, `package.json`, `tsconfig.json`) or multiple sources.
+- **Target-Only Edits:** Keep changes strictly isolated to the target runner directory (`src/sources/moe.atsu/`, `src/sources/org.imhentai/`, `src/sources/org.mangadot/`, `src/sources/org.novelfull/`, or `src/sources/org.weebcentral/`) unless explicitly asked to modify shared infrastructure (`scripts/postbuild.cjs`, `vendor/cheerio/`, `package.json`, `tsconfig.json`) or multiple sources.
 - **Async Concurrency:** Use `Promise.all` for independent async work (e.g., parallel home shelves, multi-key `ObjectStore` hydration).
 - **Fast Filtering:** Use `Set` lookups for tag/genre exclusions, blacklists, and deduplication rather than repeated linear array scans.
 - **Pre-Compiled Regexes:** Define `RegExp` constants at module scope rather than inside hot parsing loops.
@@ -109,7 +123,7 @@ npx tsc --noEmit
 npm run build
 
 # 3. Run isolated JSC-like VM validation suites (require dist/sources/*.stt from step 2)
-node test-jsc.mjs          # Validates moe.atsu, org.weebcentral, and dist/sources.json
+node test-jsc.mjs          # Validates moe.atsu, org.weebcentral, org.mangadot, and dist/sources.json
 node test-qa-imhentai.mjs  # Validates org.imhentai + Node-global leakage checks
 node test-qa-novelfull.mjs # Validates org.novelfull + HTML sanitization + Node-global leakage checks
 ```
