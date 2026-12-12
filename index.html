@@ -381,6 +381,13 @@
       gap: 6px;
     }
 
+    .source-summary {
+      margin: 0;
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
     .badge {
       display: inline-flex;
       align-items: center;
@@ -732,6 +739,10 @@
       const DEEP_LINK_URL =
         "suwatte://add-source-list?url=https%3A%2F%2Fasianpockyz.github.io%2Fsuwatte-src%2Fsources.json";
       const FALLBACK_TITLE = "Suwatte Source Repository";
+      const SOURCE_SUMMARIES = {
+        "org.imhentai":
+          "Single-source native IMHentai browser (v2.0) with in-app Language Selector, /advsearch/ tag exclusions, and 1-pass CDN reader.",
+      };
 
       const repoTitleEl = document.getElementById("repo-title");
       const copyBtn = document.getElementById("copy-url-btn");
@@ -1001,6 +1012,14 @@
 
         if (badges.childNodes.length > 0) {
           card.appendChild(badges);
+        }
+
+        const summaryText = SOURCE_SUMMARIES[id];
+        if (summaryText) {
+          const summaryEl = document.createElement("p");
+          summaryEl.className = "source-summary";
+          summaryEl.textContent = summaryText;
+          card.appendChild(summaryEl);
         }
 
         const footer = document.createElement("div");

@@ -81,11 +81,11 @@ if (fs.existsSync(sourcesJsonPath)) {
       if (sourceKey === "org.imhentai") {
         cleanSource.id = "org.imhentai";
         cleanSource.name = "IMHentai";
-        cleanSource.version = 1.9;
+        cleanSource.version = 2.0;
         cleanSource.website = "https://imhentai.xxx";
         cleanSource.rating = 2;
         cleanSource.thumbnail = "imhentai.png";
-        cleanSource.languages = ["en", "ja", "zh", "es", "fr", "de", "ru"];
+        cleanSource.languages = ["en", "ja", "es", "fr", "ko", "de", "ru"];
         cleanSource.path = "org.imhentai";
         cleanSource.variantId = "org.imhentai";
         cleanSource.sourceId = "org.imhentai";

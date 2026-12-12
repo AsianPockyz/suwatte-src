@@ -20,7 +20,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 
 - `src/sources/` — Active TypeScript source runners (note: `src/runners/` has been retired and does not exist):
   - `src/sources/moe.atsu/` — **Atsumaru** (manga + novel JSON API & Typesense search, connection browsing modes, optional numeric filename page sorting)
-  - `src/sources/org.imhentai/` — **IMHentai** (HTML scraping + E-Hentai discovery)
+  - `src/sources/org.imhentai/` — **IMHentai** (pure native HTML scraping, single-source settings Language Selector, `/advsearch/` tag exclusions, 1-pass `g_th` + `m1`..`m11` CDN reader)
   - `src/sources/org.mangadot/` — **MangaDotNet** (`constants.ts`, `types.ts`, `api.ts`, `filters.ts`, `preferences.ts`, `index.ts`; JSON API & Elasticsearch search, connection browsing modes, chapter cache buffer, chapter deduplication)
   - `src/sources/org.novelfull/` — **NovelFull** (HTML scraping for text novels with chapter HTML sanitization & smart typography)
   - `src/sources/org.weebcentral/` — **Weeb Central** (HTML scraping, connection browsing modes, chapter cache buffer)
@@ -38,10 +38,19 @@ This file is the shared, authoritative operational guide for any AI coding agent
 | Source ID | Name | Version | Rating | Thumbnail | Test Harness |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `moe.atsu` | Atsumaru | `3.2` | `1` | `Atsu.png` | `node test-jsc.mjs` |
-| `org.imhentai` | IMHentai | `1.9` | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
+| `org.imhentai` | IMHentai | `2` (`2.0`) | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
 | `org.mangadot` | MangaDotNet | `1` (`1.0`) | `0` | `mangadot.png` | `node test-jsc.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
 | `org.weebcentral` | Weeb Central | `1` (`1.0`) | `0` | `weebcentral.png` | `node test-jsc.mjs` |
+
+### IMHentai (`org.imhentai`) Notes & Architecture (v2.0)
+
+- **Pure Native Single-Source Routing:** All E-Hentai bridge files (`discovery.ts`, `ehentai.ts`) and `e-hentai.org` requests are retired. `org.imhentai` ships as a single unified source (`languages: ["en", "ja", "es", "fr", "ko", "de", "ru"]`) with an in-app **Language** selector (`pref_language`, defaulting to `"english"`).
+- **Routing & `/advsearch/` Exclusions:**
+  - Language priority: explicit `language:` query token -> `language` / `speechless` search filter -> `pref_language`.
+  - Clean directory paths (`/home/`, `/popular/`, `/top-rated/`, `/downloaded/`, `/language/{lang}/[popular/]`, `/{ns}/{slug}/[popular/]`) are used when no keywords, tag exclusions, or category exclusions are active.
+  - Filtered queries and `pref_hidden_tags` (injected as `-${ns}:"${val}"`, unless explicitly included positively) route to `/advsearch/` (when no plain keywords exist) or `/search/` with `apply=Search`, sort flags (`lt`/`pp`/`tr`/`dl`), category flags (`d`/`m`/`a`/`g`/`w`/`i`), and binary language flags (`en`/`jp`/`es`/`fr`/`kr`/`de`/`ru`).
+- **Parsing & 1-Pass CDN Reader:** `.ranking_list` sidebars are stripped before card parsing; covers read strictly from `.inner_thumb img`; gallery details cache up to `100` entries (`5 min` TTL); page URLs resolve in 1 pass from `g_th` JSON + `load_server`/`load_dir`/`load_id` with `m1`..`m11.imhentai.xxx` gallery-ID range fallback.
 
 ### MangaDotNet (`org.mangadot`) Notes & Gotchas
 

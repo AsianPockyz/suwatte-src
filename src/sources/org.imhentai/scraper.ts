@@ -5,6 +5,7 @@ import {
   ContentType,
   type Credit,
   type Item,
+  ItemListDestination,
   NetworkClientBuilder,
   type NetworkRequest,
   type NetworkResponse,
@@ -15,47 +16,54 @@ import {
 } from "@suwatte/toolchain";
 import * as cheerio from "cheerio";
 import {
-  buildFeedUrl,
-  buildPreferenceQueryFlags,
-  buildSearchUrl,
+  buildFeedRoute,
+  buildGalleryUrl,
+  buildImageUrl,
+  buildRandomUrl,
+  buildRouteUrl,
   deriveBaseCdnUrl,
+  detectDirectSearchTarget,
   isPlaceholderImageUrl,
   normalizeImageUrl,
+  resolveServerFromGalleryId,
+  toUrlSlug,
 } from "./api.js";
 import {
   BADGE_COUNT_REGEX,
   BASE_URL,
   BG_IMAGE_URL_REGEX,
   BRACKET_TOKEN_REGEX,
-  BROWSE_FEED_KEYS,
+  CATEGORY_HREF_REGEX,
   CLOUDFLARE_RESOLUTION_URL,
   COMMA_SEMICOLON_REGEX,
   ContentRating,
   DEFAULT_HEADERS,
   DEFAULT_IMAGE_EXT,
-  DEFAULT_LANGUAGE,
-  DEFAULT_SERVER_ID,
-  DEFAULT_USER_AGENT,
   EXTENSION_CODE_MAP,
   EXT_REGEX,
   FALLBACK_COVER_URL,
-  FLAG_JA_REGEX,
-  FLAG_JP_REGEX,
+  GALLERY_CACHE_MAX_ENTRIES,
+  GALLERY_CACHE_TTL_MS,
   GALLERY_PATH_REGEX,
   GALLERY_URL_REGEX,
   G_TH_FALLBACK_ENTRY_REGEX,
   G_TH_OBJECT_REGEX,
   G_TH_PARSE_JSON_REGEX,
   G_TH_STRING_REGEX,
-  HOME_SECTION_KEYS,
   INLINE_GALLERY_ID_REGEX,
   INLINE_LOAD_DIR_REGEX,
   INLINE_LOAD_ID_REGEX,
   INLINE_LOAD_PAGES_REGEX,
+  INLINE_LOAD_SERVER_REGEX,
+  LANGUAGE_HREF_REGEX,
+  LANGUAGE_LABELS,
   NUMERIC_ONLY_REGEX,
   PAGE_IMAGE_HEADERS,
   PAGES_TEXT_REGEX,
+  POSTED_TEXT_REGEX,
   RATE_LIMIT_PER_SECOND,
+  RELATIVE_DATE_REGEX,
+  RESULTS_TOTAL_REGEX,
   SERVER_FROM_URL_REGEX,
   SERVER_PREFIX_REGEX,
   THUMB_PAGENUM_EXT_REGEX,
@@ -63,33 +71,49 @@ import {
   VIEW_PATH_REGEX,
   WHITESPACE_REGEX,
 } from "./constants.js";
-import { fetchEHentaiFeedItems } from "./discovery.js";
 import {
-  buildBlacklistSet,
   decodeHtmlEntities,
   formatGalleryTitleDisplay,
   getUserPreferences,
-  isCardMatchingBlacklist,
-  normalizeCategoryToken,
-  normalizeLanguageToken,
+  normalizeCategorySlug,
+  normalizeLanguageSlug,
+  normalizeNamespace,
 } from "./preferences.js";
 import type {
+  ImHentaiCategorySlug,
   ImHentaiChapterPage,
   ImHentaiContent,
   ImHentaiExploreParams,
   ImHentaiGalleryCard,
   ImHentaiGalleryDetail,
+  ImHentaiLanguageSlug,
+  ImHentaiPageDimension,
   ImHentaiPageResolutionMeta,
   ImHentaiUserPreferences,
 } from "./types.js";
-
-const GALLERY_CACHE_TTL_MS = 30_000;
-const GALLERY_CACHE_MAX_ENTRIES = 25;
 
 interface CachedGalleryEntry {
   readonly timestamp: number;
   readonly detail: ImHentaiGalleryDetail;
 }
+
+const CATEGORY_DISPLAY_LABELS: Readonly<Record<ImHentaiCategorySlug, string>> =
+  Object.freeze({
+    doujinshi: "Doujinshi",
+    manga: "Manga",
+    "artist-cg": "Artist CG",
+    "game-cg": "Game CG",
+    western: "Western",
+    "image-set": "Image Set",
+  });
+
+const VERTICAL_TAG_SET: ReadonlySet<string> = new Set([
+  "webtoon",
+  "long strip",
+  "long-strip",
+  "manhwa",
+  "manhua",
+]);
 
 function isCloudflareChallenge(response: NetworkResponse): boolean {
   if (response.status !== 403 && response.status !== 503) {
@@ -115,9 +139,6 @@ function isCloudflareChallenge(response: NetworkResponse): boolean {
 
 export { normalizeImageUrl } from "./api.js";
 
-/**
- * Extracts a numeric or slug gallery ID from a URL or raw ID string.
- */
 export function extractGalleryId(input: string): string {
   const trimmed = (input ?? "").trim();
   if (!trimmed) return "";
@@ -145,9 +166,6 @@ export function extractGalleryId(input: string): string {
   return clean;
 }
 
-/**
- * Detects the base image extension (.jpg, .webp, .png, .gif) from a URL or filename.
- */
 export function detectExtensionFromUrl(url: string | undefined | null): string {
   if (!url) return DEFAULT_IMAGE_EXT;
   const clean = url.split("?")[0]?.split("#")[0]?.trim().toLowerCase() ?? "";
@@ -161,9 +179,6 @@ export function detectExtensionFromUrl(url: string | undefined | null): string {
   return DEFAULT_IMAGE_EXT;
 }
 
-/**
- * Resolves a single extension token (e.g. "j,1280,1800", "w", "png", ".webp") to its file extension.
- */
 export function resolveExtensionToken(
   rawToken: unknown,
   fallbackExt = DEFAULT_IMAGE_EXT
@@ -183,9 +198,25 @@ export function resolveExtensionToken(
   return EXTENSION_CODE_MAP[firstPart] ?? fallbackExt;
 }
 
-/**
- * Strictly sanitizes an image extension so that it never resolves to undefined, null, or invalid strings.
- */
+function parseDimensionFromToken(
+  rawToken: unknown
+): ImHentaiPageDimension | undefined {
+  if (typeof rawToken !== "string") return undefined;
+  const parts = rawToken.split(",");
+  if (parts.length < 3) return undefined;
+  const width = parseInt((parts[1] ?? "").trim(), 10);
+  const height = parseInt((parts[2] ?? "").trim(), 10);
+  if (
+    Number.isFinite(width) &&
+    width > 0 &&
+    Number.isFinite(height) &&
+    height > 0
+  ) {
+    return { width, height };
+  }
+  return undefined;
+}
+
 export function sanitizeImageExtension(ext: unknown): string {
   if (typeof ext !== "string") return DEFAULT_IMAGE_EXT;
   const clean = ext.trim().toLowerCase().replace(/^\./, "");
@@ -195,15 +226,16 @@ export function sanitizeImageExtension(ext: unknown): string {
   return EXTENSION_CODE_MAP[clean] ?? clean;
 }
 
-/**
- * Parses the inline `g_th` extension map JSON from gallery/reader HTML if present.
- */
-export function parseExtensionMapFromHtml(
+export function parseGthPayloadFromHtml(
   html: string,
   $?: cheerio.CheerioAPI
-): Record<string, string> {
-  const map: Record<string, string> = {};
-  if (!html) return map;
+): {
+  extensionMap: Record<string, string>;
+  pageDimensions: Record<string, ImHentaiPageDimension>;
+} {
+  const extensionMap: Record<string, string> = {};
+  const pageDimensions: Record<string, ImHentaiPageDimension> = {};
+  if (!html) return { extensionMap, pageDimensions };
 
   let rawJson: string | undefined;
 
@@ -236,7 +268,7 @@ export function parseExtensionMapFromHtml(
   }
 
   if (!rawJson) {
-    return map;
+    return { extensionMap, pageDimensions };
   }
 
   try {
@@ -245,9 +277,13 @@ export function parseExtensionMapFromHtml(
       for (const [pageKey, val] of Object.entries(
         parsed as Record<string, unknown>
       )) {
-        map[pageKey] = resolveExtensionToken(val, DEFAULT_IMAGE_EXT);
+        extensionMap[pageKey] = resolveExtensionToken(val, DEFAULT_IMAGE_EXT);
+        const dim = parseDimensionFromToken(val);
+        if (dim) {
+          pageDimensions[pageKey] = dim;
+        }
       }
-      return map;
+      return { extensionMap, pageDimensions };
     }
   } catch {
     // Fallback regex matching
@@ -257,16 +293,24 @@ export function parseExtensionMapFromHtml(
   let m: RegExpExecArray | null;
   while ((m = entryRegex.exec(rawJson)) !== null) {
     if (m[1] && m[2]) {
-      map[m[1]] = resolveExtensionToken(m[2], DEFAULT_IMAGE_EXT);
+      extensionMap[m[1]] = resolveExtensionToken(m[2], DEFAULT_IMAGE_EXT);
+      const dim = parseDimensionFromToken(m[2]);
+      if (dim) {
+        pageDimensions[m[1]] = dim;
+      }
     }
   }
 
-  return map;
+  return { extensionMap, pageDimensions };
 }
 
-/**
- * Cleans a tag anchor's text by stripping child badge counts and optional namespace prefixes.
- */
+export function parseExtensionMapFromHtml(
+  html: string,
+  $?: cheerio.CheerioAPI
+): Record<string, string> {
+  return parseGthPayloadFromHtml(html, $).extensionMap;
+}
+
 function extractCleanTagText(
   $: cheerio.CheerioAPI,
   el: cheerio.CheerioElement
@@ -289,26 +333,10 @@ function extractCleanTagText(
 
   const colonIdx = raw.indexOf(":");
   if (colonIdx > 0) {
-    const prefix = raw.slice(0, colonIdx).trim().toLowerCase();
-    if (
-      prefix === "artist" ||
-      prefix === "artists" ||
-      prefix === "group" ||
-      prefix === "groups" ||
-      prefix === "circle" ||
-      prefix === "parody" ||
-      prefix === "parodies" ||
-      prefix === "character" ||
-      prefix === "characters" ||
-      prefix === "category" ||
-      prefix === "categories" ||
-      prefix === "language" ||
-      prefix === "languages" ||
-      prefix === "tag" ||
-      prefix === "tags"
-    ) {
-      namespace = prefix.replace(/ies$/, "y").replace(/s$/, "");
-      if (namespace === "circle") namespace = "group";
+    const prefix = raw.slice(0, colonIdx).trim();
+    const normNs = normalizeNamespace(prefix);
+    if (normNs) {
+      namespace = normNs;
       raw = raw.slice(colonIdx + 1).trim();
     }
   }
@@ -316,9 +344,6 @@ function extractCleanTagText(
   return { namespace, name: raw };
 }
 
-/**
- * Extracts bracketed tokens from a gallery title (e.g. "[English]", "[NTR]") for supplementary tag matching.
- */
 function extractTitleBracketTokens(title: string): string[] {
   const tokens: string[] = [];
   const regex = new RegExp(BRACKET_TOKEN_REGEX.source, "g");
@@ -333,8 +358,8 @@ function extractTitleBracketTokens(title: string): string[] {
 }
 
 /**
- * Extracts a live CDN image URL from an element, prioritizing lazy-load attributes
- * and guarding against placeholder GIFs (blank.gif, pixel.gif, etc.).
+ * Extracts a live CDN image URL from an element, prioritizing
+ * `data-cfsrc` -> `data-src` -> `data-lazy-src` -> `data-original` -> `data-full` -> `src`.
  */
 export function extractImageSrcFromElement(
   $img: cheerio.Cheerio
@@ -342,6 +367,7 @@ export function extractImageSrcFromElement(
   if (!$img || $img.length === 0) return undefined;
 
   const candidates = [
+    $img.attr("data-cfsrc"),
     $img.attr("data-src"),
     $img.attr("data-lazy-src"),
     $img.attr("data-original"),
@@ -373,8 +399,49 @@ export function extractImageSrcFromElement(
   return undefined;
 }
 
+export function parseRelativeDate(
+  rawText: string | undefined | null,
+  nowMs = Date.now()
+): Date | undefined {
+  if (!rawText) return undefined;
+  const clean = decodeHtmlEntities(rawText).toLowerCase();
+  if (!clean) return undefined;
+
+  if (clean.includes("just now")) {
+    return new Date(nowMs);
+  }
+
+  const relMatch = RELATIVE_DATE_REGEX.exec(clean);
+  if (relMatch?.[1] && relMatch[2]) {
+    const amount = parseInt(relMatch[1], 10);
+    const unit = relMatch[2];
+    if (Number.isFinite(amount) && amount >= 0) {
+      const unitMs: Record<string, number> = {
+        second: 1000,
+        minute: 60 * 1000,
+        hour: 60 * 60 * 1000,
+        day: 24 * 60 * 60 * 1000,
+        week: 7 * 24 * 60 * 60 * 1000,
+        month: 30 * 24 * 60 * 60 * 1000,
+        year: 365 * 24 * 60 * 60 * 1000,
+      };
+      const ms = unitMs[unit];
+      if (ms !== undefined) {
+        return new Date(nowMs - amount * ms);
+      }
+    }
+  }
+
+  const parsedMs = Date.parse(rawText.trim());
+  if (!Number.isNaN(parsedMs)) {
+    return new Date(parsedMs);
+  }
+
+  return undefined;
+}
+
 // ============================================================================
-// 2.1 Thumbnail & Gallery Card Parsing (.thumb)
+// 2.1 Thumbnail & Gallery Card Parsing (div.thumb)
 // ============================================================================
 
 export function extractGalleryCardFromElement(
@@ -392,11 +459,21 @@ export function extractGalleryCardFromElement(
     return null;
   }
 
+  // Strictly extract cover image from .inner_thumb img first (never flag icons)
+  const $innerThumbImg = $thumb.find(".inner_thumb img").first();
+  const $coverTarget =
+    $innerThumbImg.length > 0
+      ? $innerThumbImg
+      : $thumb.find("img.lazy").first();
+  const extractedThumb = extractImageSrcFromElement($coverTarget);
+  const thumbnailUrl = extractedThumb || FALLBACK_COVER_URL;
+  const baseUrl = deriveBaseCdnUrl(thumbnailUrl);
+
   const $captionLink = $thumb.find(".caption a").first();
   const rawTitle = decodeHtmlEntities(
     $captionLink.text() ||
       $thumb.find(".caption").text() ||
-      $thumb.find("img").attr("alt") ||
+      $coverTarget.attr("alt") ||
       `Gallery #${id}`
   );
 
@@ -407,47 +484,59 @@ export function extractGalleryCardFromElement(
     "";
   const japaneseTitle = rawSubtitle ? decodeHtmlEntities(rawSubtitle) : undefined;
 
-  const $lazyImg = $thumb.find("img.lazy").first();
-  const $anyImg = $lazyImg.length > 0 ? $lazyImg : $thumb.find("img").first();
-  const extractedThumb = extractImageSrcFromElement($anyImg);
-  const thumbnailUrl = extractedThumb || FALLBACK_COVER_URL;
-  const baseUrl = deriveBaseCdnUrl(thumbnailUrl);
-
-  let categoryBadge =
-    $thumb
-      .find(".thumb_cat, .cat, .category, a[href*='/category/']")
-      .first()
-      .text()
-      .trim() ||
+  // Category parsing
+  const $catLink = $thumb.find(".thumb_cat a[href*='/category/'], a[href*='/category/']").first();
+  const catHref = $catLink.attr("href") ?? "";
+  const catHrefMatch = CATEGORY_HREF_REGEX.exec(catHref);
+  const rawCatText =
+    catHrefMatch?.[1] ||
+    $thumb.find(".thumb_cat, .cat, .category").first().text().trim() ||
     $thumb.attr("data-category")?.trim() ||
-    undefined;
+    "";
+  const category = normalizeCategorySlug(rawCatText) ?? undefined;
+  const categoryLabel = category
+    ? CATEGORY_DISPLAY_LABELS[category]
+    : rawCatText
+      ? decodeHtmlEntities(rawCatText)
+      : undefined;
 
-  let languageBadge =
-    $thumb
-      .find(".lang, .language, .languages, a[href*='/language/']")
-      .first()
-      .text()
-      .trim() ||
+  // Language parsing: prioritize /language/<slug>/ href -> .lang text -> data attr -> flag -> brackets
+  const $langLink = $thumb.find("a[href*='/language/']").first();
+  const langHref = $langLink.attr("href") ?? "";
+  const langHrefMatch = LANGUAGE_HREF_REGEX.exec(langHref);
+  const rawLangAttr =
+    langHrefMatch?.[1] ||
+    $thumb.find(".lang, .language, .languages").first().text().trim() ||
     $thumb.attr("data-language")?.trim() ||
     $thumb.attr("data-lang")?.trim() ||
-    undefined;
+    "";
 
-  if (!languageBadge) {
-    const flagClass = ($thumb.find("[class*='flag']").attr("class") ?? "").toLowerCase();
-    if (flagClass.includes("en") || flagClass.includes("us") || flagClass.includes("gb")) {
-      languageBadge = "English";
-    } else if (flagClass.includes("jp") || flagClass.includes("ja")) {
-      languageBadge = "Japanese";
-    } else if (flagClass.includes("zh") || flagClass.includes("cn")) {
-      languageBadge = "Chinese";
-    } else if (flagClass.includes("es")) {
-      languageBadge = "Spanish";
-    } else if (flagClass.includes("fr")) {
-      languageBadge = "French";
-    } else if (flagClass.includes("de")) {
-      languageBadge = "German";
-    } else if (flagClass.includes("ru")) {
-      languageBadge = "Russian";
+  let language: ImHentaiLanguageSlug | undefined =
+    normalizeLanguageSlug(rawLangAttr) ?? undefined;
+
+  if (!language) {
+    const flagEl = $thumb.find("[class*='flag'], img[src*='flag']").first();
+    const flagStr = (
+      (flagEl.attr("class") ?? "") +
+      " " +
+      (flagEl.attr("src") ?? "") +
+      " " +
+      (flagEl.attr("alt") ?? "")
+    ).toLowerCase();
+    if (flagStr.includes("en") || flagStr.includes("us") || flagStr.includes("gb")) {
+      language = "english";
+    } else if (flagStr.includes("jp") || flagStr.includes("ja")) {
+      language = "japanese";
+    } else if (flagStr.includes("es")) {
+      language = "spanish";
+    } else if (flagStr.includes("fr")) {
+      language = "french";
+    } else if (flagStr.includes("kr") || flagStr.includes("ko")) {
+      language = "korean";
+    } else if (flagStr.includes("de")) {
+      language = "german";
+    } else if (flagStr.includes("ru")) {
+      language = "russian";
     }
   }
 
@@ -471,40 +560,28 @@ export function extractGalleryCardFromElement(
   const bracketTokens = extractTitleBracketTokens(rawTitle);
   for (let i = 0; i < bracketTokens.length; i++) {
     const tok = bracketTokens[i];
-    if (tok) {
-      tagSet.add(tok);
-      if (!languageBadge) {
-        if (tok === "english" || tok === "eng") languageBadge = "English";
-        else if (
-          tok === "japanese" ||
-          tok === "jp" ||
-          tok === "ja" ||
-          tok === "raw" ||
-          tok === "untranslated"
-        )
-          languageBadge = "Japanese";
-        else if (tok === "chinese" || tok === "chi" || tok === "zh")
-          languageBadge = "Chinese";
-        else if (tok === "spanish" || tok === "es") languageBadge = "Spanish";
-        else if (tok === "french" || tok === "fr") languageBadge = "French";
-        else if (tok === "german" || tok === "de") languageBadge = "German";
-        else if (tok === "russian" || tok === "ru") languageBadge = "Russian";
-      }
-      if (!categoryBadge) {
-        const normCat = normalizeCategoryToken(tok);
-        if (normCat) {
-          categoryBadge = tok;
+    if (!tok) continue;
+    tagSet.add(tok);
+    if (!language) {
+      if (tok === "raw" || tok === "untranslated") {
+        language = "japanese";
+      } else {
+        const bracketLang = normalizeLanguageSlug(tok);
+        if (bracketLang && bracketLang !== "all") {
+          language = bracketLang;
         }
       }
     }
   }
 
-  if (categoryBadge) {
-    tagSet.add(categoryBadge.toLowerCase());
+  if (category) {
+    tagSet.add(category);
   }
-  if (languageBadge) {
-    tagSet.add(languageBadge.toLowerCase());
+  if (language) {
+    tagSet.add(language);
   }
+
+  const languageLabel = language ? LANGUAGE_LABELS[language] : undefined;
 
   let serverId: string | undefined;
   let loadDir: string | undefined;
@@ -514,55 +591,20 @@ export function extractGalleryCardFromElement(
     loadDir = serverMatch[2];
   }
 
-  const subtitleParts: string[] = [];
-  if (categoryBadge) subtitleParts.push(categoryBadge);
-  if (languageBadge) subtitleParts.push(languageBadge);
-
-  const titleLower = rawTitle.toLowerCase();
-  const isJpTitle =
-    titleLower.includes("[japanese]") ||
-    titleLower.includes("(japanese)") ||
-    titleLower.includes("[jp]");
-
-  const hasJapaneseClass =
-    $thumb.hasClass("japanese") ||
-    $thumb.find(".japanese").length > 0 ||
-    Boolean($thumb.find("[class*='japanese']").length);
-
-  const flagClass = (
-    $thumb.find("[class*='flag']").attr("class") ?? ""
-  ).toLowerCase();
-  const hasJpFlag =
-    flagClass.includes("flag-jp") ||
-    flagClass.includes("flag_jp") ||
-    flagClass.includes("flag-ja") ||
-    flagClass.includes("flag_ja") ||
-    FLAG_JP_REGEX.test(flagClass) ||
-    FLAG_JA_REGEX.test(flagClass);
-
-  const isJpBadge =
-    languageBadge?.toLowerCase() === "japanese" ||
-    languageBadge?.toLowerCase() === "jp" ||
-    languageBadge?.toLowerCase() === "ja";
-
-  const isJapaneseRaw = isJpTitle || hasJapaneseClass || hasJpFlag || isJpBadge;
-
   return {
     id,
     title: rawTitle,
-    subtitle:
-      subtitleParts.length > 0 ? subtitleParts.join(" • ") : undefined,
     japaneseTitle,
     thumbnailUrl,
     webUrl: `${BASE_URL}/gallery/${id}/`,
-    category: categoryBadge,
-    language: languageBadge,
+    category,
+    categoryLabel,
+    language,
+    languageLabel,
     tags: Array.from(tagSet),
     serverId,
     loadDir,
     baseUrl,
-    baseImageUrl: baseUrl,
-    isJapaneseRaw,
   };
 }
 
@@ -579,6 +621,11 @@ export function parseGalleryCards(
       ? htmlOrCheerio
       : cheerio.load(htmlOrCheerio);
 
+  // Strip sidebar ranking widgets so they never pollute main search/listing results
+  if (typeof htmlOrCheerio === "string") {
+    $(".ranking_list").remove();
+  }
+
   const cards: ImHentaiGalleryCard[] = [];
   const seenIds = new Set<string>();
 
@@ -586,6 +633,9 @@ export function parseGalleryCards(
 
   $thumbs.each((_idx, el) => {
     const $thumb = $(el);
+    if ($thumb.closest(".ranking_list").length > 0) {
+      return;
+    }
     const card = extractGalleryCardFromElement($thumb, $);
     if (card && !seenIds.has(card.id)) {
       seenIds.add(card.id);
@@ -597,75 +647,70 @@ export function parseGalleryCards(
 }
 
 /**
- * Maps parsed gallery cards to Suwatte Item objects applying universal Layer 2 post-filtering:
- * 1. True Tag Blacklist check (O(1))
- * 2. Client-side language safety guard dropping Japanese raw entries when English is preferred.
- * 3. Title preference formatting with HTML entity decoding.
+ * Client-side safety filter enforcing category exclusions, active language
+ * constraints (preserving `"speechless"` when appropriate), and hidden tag blacklist.
  */
+export function isCardVisible(
+  card: Pick<ImHentaiGalleryCard, "category" | "language" | "tags">,
+  effectiveLanguage: ImHentaiLanguageSlug,
+  enabledCategories: ReadonlySet<ImHentaiCategorySlug>,
+  blacklistSet: ReadonlySet<string>
+): boolean {
+  if (card.category && !enabledCategories.has(card.category)) {
+    return false;
+  }
+
+  if (effectiveLanguage === "speechless") {
+    if (card.language && card.language !== "speechless") {
+      return false;
+    }
+  } else if (effectiveLanguage !== "all") {
+    if (
+      card.language &&
+      card.language !== effectiveLanguage &&
+      card.language !== "speechless"
+    ) {
+      return false;
+    }
+  }
+
+  if (blacklistSet.size > 0 && Array.isArray(card.tags)) {
+    for (let i = 0; i < card.tags.length; i++) {
+      const rawTag = card.tags[i];
+      if (!rawTag) continue;
+      const clean = rawTag.trim().toLowerCase();
+      const valOnly = clean.includes(":")
+        ? clean.split(":")[1]?.trim() ?? clean
+        : clean;
+      if (blacklistSet.has(clean) || blacklistSet.has(valOnly)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 export function filterAndMapGalleryCards(
   cards: readonly ImHentaiGalleryCard[],
   prefs: ImHentaiUserPreferences,
-  options?: {
-    overrideCategories?: ReadonlySet<string>;
-    overrideLanguage?: string;
-    extraExcludedTags?: readonly string[];
-    requiredIncludedTags?: readonly string[];
+  options: {
+    effectiveLanguage: ImHentaiLanguageSlug;
+    enabledCategories: ReadonlySet<ImHentaiCategorySlug>;
+    blacklistSet: ReadonlySet<string>;
   }
 ): Item[] {
   const items: Item[] = [];
-  const activeLang =
-    options?.overrideLanguage ?? prefs.language ?? DEFAULT_LANGUAGE;
-  const normLang = normalizeLanguageToken(activeLang);
-  const isEnglishPreferred = normLang === "en";
-
-  const blacklistSet = buildBlacklistSet(
-    prefs.tropeExclusions,
-    prefs.customBlacklist
-  );
-
-  if (options?.extraExcludedTags) {
-    for (let i = 0; i < options.extraExcludedTags.length; i++) {
-      const t = options.extraExcludedTags[i]?.toLowerCase().trim();
-      if (t) blacklistSet.add(t);
-    }
-  }
+  const { effectiveLanguage, enabledCategories, blacklistSet } = options;
 
   for (let i = 0, len = cards.length; i < len; i++) {
     const card = cards[i];
     if (!card) continue;
 
-    // True Tag Blacklist check (O(1))
-    if (isCardMatchingBlacklist(card, blacklistSet)) {
+    if (
+      !isCardVisible(card, effectiveLanguage, enabledCategories, blacklistSet)
+    ) {
       continue;
-    }
-
-    // Client-Side Language Safety Guard:
-    if (isEnglishPreferred) {
-      if (card.isJapaneseRaw) {
-        continue;
-      }
-      const titleLower = (card.title ?? "").toLowerCase();
-      if (
-        titleLower.includes("[japanese]") ||
-        titleLower.includes("(japanese)") ||
-        titleLower.includes("[jp]")
-      ) {
-        continue;
-      }
-      const langLower = (card.language ?? "").toLowerCase();
-      if (
-        langLower === "japanese" ||
-        langLower === "jp" ||
-        langLower === "ja"
-      ) {
-        continue;
-      }
-      if (
-        card.tags.includes("japanese") &&
-        (card.tags.includes("raw") || card.tags.includes("untranslated"))
-      ) {
-        continue;
-      }
     }
 
     const display = formatGalleryTitleDisplay(
@@ -674,10 +719,22 @@ export function filterAndMapGalleryCards(
       prefs
     );
 
+    let subtitle: string | undefined;
+    if (effectiveLanguage === "all") {
+      const parts: string[] = [];
+      if (card.categoryLabel) parts.push(card.categoryLabel);
+      if (card.languageLabel) parts.push(card.languageLabel);
+      if (parts.length > 0) {
+        subtitle = parts.join(" · ");
+      }
+    } else if (card.categoryLabel) {
+      subtitle = card.categoryLabel;
+    }
+
     items.push({
       id: card.id,
       title: display.title,
-      subtitle: display.subtitle ?? card.subtitle,
+      subtitle,
       coverImage: card.thumbnailUrl,
       webUrl: card.webUrl,
       rating: ContentRating.ADULT,
@@ -687,24 +744,49 @@ export function filterAndMapGalleryCards(
   return items;
 }
 
-export function mapCardsToItems(
-  cards: readonly ImHentaiGalleryCard[],
-  prefs: ImHentaiUserPreferences,
-  extraExcludedTags?: readonly string[],
-  requiredIncludedTags?: readonly string[],
-  overrideCategories?: ReadonlySet<string>,
-  overrideLanguage?: string
-): Item[] {
-  return filterAndMapGalleryCards(cards, prefs, {
-    extraExcludedTags,
-    requiredIncludedTags,
-    overrideCategories,
-    overrideLanguage,
-  });
+function parsePaginationMeta(
+  html: string,
+  $: cheerio.CheerioAPI,
+  currentPage: number,
+  rawCardCount: number
+): { hasNextPage: boolean; total?: number } {
+  let total: number | undefined;
+  const headerText = decodeHtmlEntities(
+    $(".results_info, .search_results, .title, h1, h2").text()
+  );
+  const totalMatch =
+    RESULTS_TOTAL_REGEX.exec(headerText) ?? RESULTS_TOTAL_REGEX.exec(html);
+  const rawTotal = totalMatch?.[1] ?? totalMatch?.[2];
+  if (rawTotal) {
+    const parsed = parseInt(rawTotal.replace(/,/g, ""), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      total = parsed;
+    }
+  }
+
+  if (rawCardCount === 0) {
+    return { hasNextPage: false, total };
+  }
+
+  const $nextSelectors = $(
+    'ul.pagination li:not(.disabled) a.next, ul.pagination a[rel="next"], ul.pagination li:not(.disabled) a:contains("Next"), a.next, a[rel="next"]'
+  );
+
+  const nextPageHrefMatch =
+    html.includes(`page=${currentPage + 1}`) ||
+    $(`ul.pagination a[href*="page=${currentPage + 1}"]`).length > 0;
+
+  const hasNextPage =
+    $nextSelectors.length > 0 ||
+    nextPageHrefMatch ||
+    (total !== undefined && currentPage * rawCardCount < total) ||
+    rawCardCount >= 20;
+
+  return { hasNextPage, total };
 }
 
 // ============================================================================
-// 2.3 Zero-Latency 1-Pass Chapter & Page Resolution
+// 2.2 1-Pass CDN Page Resolution
 // ============================================================================
 
 export function extractPageResolutionMeta(
@@ -719,32 +801,28 @@ export function extractPageResolutionMeta(
   const coverUrl = rawCoverUrl ? normalizeImageUrl(rawCoverUrl) : "";
 
   const $firstThumbImg = $(
-    "#thumbnail-container img, .gthumb img, .thumbs img, .g_thumb img"
+    ".gthumb img, #thumbnail-container img, .thumbs img, .g_thumb img"
   ).first();
   const rawFirstThumbUrl = extractImageSrcFromElement($firstThumbImg);
 
   let baseUrl: string | undefined =
-    deriveBaseCdnUrl(rawCoverUrl) || deriveBaseCdnUrl(rawFirstThumbUrl);
+    deriveBaseCdnUrl(rawFirstThumbUrl) || deriveBaseCdnUrl(rawCoverUrl);
 
   const urlPartsMatch = SERVER_FROM_URL_REGEX.exec(
-    coverUrl || rawFirstThumbUrl || ""
+    rawFirstThumbUrl || coverUrl || ""
   );
   const serverPrefixMatch = SERVER_PREFIX_REGEX.exec(
-    coverUrl || rawFirstThumbUrl || html
+    rawFirstThumbUrl || coverUrl || html
   );
 
   const domGalleryId = ($("#gallery_id").val() ?? "").trim();
   const inlineGalleryIdMatch = INLINE_GALLERY_ID_REGEX.exec(html);
   const galleryId =
     domGalleryId ||
-    inlineGalleryIdId(inlineGalleryIdMatch?.[1]) ||
+    inlineGalleryIdMatch?.[1] ||
     urlPartsMatch?.[3] ||
     extractGalleryId(fallbackId) ||
     "1";
-
-  function inlineGalleryIdId(val?: string) {
-    return val;
-  }
 
   const domLoadDir = ($("#load_dir").val() ?? "").trim();
   const inlineLoadDirMatch = INLINE_LOAD_DIR_REGEX.exec(html);
@@ -754,31 +832,47 @@ export function extractPageResolutionMeta(
     urlPartsMatch?.[2] ||
     "001";
 
-  const domLoadId = (
-    $("#load_id").val() ?? $("#load_server").val() ?? ""
-  ).trim();
+  const domLoadId = ($("#load_id").val() ?? "").trim();
   const inlineLoadIdMatch = INLINE_LOAD_ID_REGEX.exec(html);
+  const loadId = domLoadId || inlineLoadIdMatch?.[1]?.trim() || undefined;
+
+  const domLoadServer = ($("#load_server").val() ?? "").trim();
+  const inlineLoadServerMatch = INLINE_LOAD_SERVER_REGEX.exec(html);
+  const explicitServer = domLoadServer || inlineLoadServerMatch?.[1]?.trim();
+
+  // Distinguish legacy load_id (server ID 1..15 when load_dir already has hash) vs modern hash load_id
+  const isLegacyServerLoadId =
+    Boolean(loadId) &&
+    loadDir.includes("/") &&
+    /^\d+$/.test(loadId!) &&
+    parseInt(loadId!, 10) <= 15;
+
   let rawServerId =
-    domLoadId ||
-    inlineLoadIdMatch?.[1]?.trim() ||
+    explicitServer ||
     urlPartsMatch?.[1] ||
     serverPrefixMatch?.[1] ||
-    DEFAULT_SERVER_ID;
+    (isLegacyServerLoadId ? loadId : undefined) ||
+    resolveServerFromGalleryId(galleryId);
 
   if (/^m\d+$/i.test(rawServerId)) {
     rawServerId = rawServerId.slice(1);
   }
-  const serverId = rawServerId || DEFAULT_SERVER_ID;
+  const serverId = rawServerId || resolveServerFromGalleryId(galleryId);
 
   if (!baseUrl) {
-    const cleanServer = serverId.replace(/^m/i, "") || DEFAULT_SERVER_ID;
+    const cleanServer = serverId.replace(/^m/i, "") || resolveServerFromGalleryId(galleryId);
     const cleanDir = loadDir.replace(TRIM_SLASHES_REGEX, "");
-    baseUrl = `https://m${cleanServer}.imhentai.xxx/${cleanDir}/`;
+    const cleanHash =
+      loadId && !isLegacyServerLoadId && !cleanDir.includes("/")
+        ? `${cleanDir}/${loadId.replace(TRIM_SLASHES_REGEX, "")}`
+        : cleanDir;
+    baseUrl = `https://m${cleanServer}.imhentai.xxx/${cleanHash}/`;
   }
+
   const cleanBaseUrl = baseUrl.split("?")[0]?.split("#")[0] ?? baseUrl;
   baseUrl = cleanBaseUrl.endsWith("/") ? cleanBaseUrl : `${cleanBaseUrl}/`;
 
-  const extensionMap = parseExtensionMapFromHtml(html, $);
+  const { extensionMap, pageDimensions } = parseGthPayloadFromHtml(html, $);
 
   $("img[data-src*='t.'], img[src*='t.']").each((_i, imgEl) => {
     const src = $(imgEl).attr("data-src") || $(imgEl).attr("src") || "";
@@ -792,7 +886,9 @@ export function extractPageResolutionMeta(
     }
   });
 
-  const defaultExt = sanitizeImageExtension(detectExtensionFromUrl(coverUrl));
+  const defaultExt = sanitizeImageExtension(
+    detectExtensionFromUrl(rawFirstThumbUrl || coverUrl)
+  );
 
   const domPagesVal = ($("#load_pages").val() ?? "").trim();
   let totalPages = parseInt(domPagesVal, 10);
@@ -819,9 +915,12 @@ export function extractPageResolutionMeta(
   return {
     galleryId,
     loadDir,
+    loadId: isLegacyServerLoadId ? undefined : loadId,
     serverId,
     totalPages,
     extensionMap,
+    pageDimensions:
+      Object.keys(pageDimensions).length > 0 ? pageDimensions : undefined,
     defaultExt,
     baseUrl,
   };
@@ -838,10 +937,15 @@ export function buildChapterPagesFromMeta(
   let baseCdn = baseUrl?.split("?")[0]?.split("#")[0] ?? baseUrl;
   if (!baseCdn || !baseCdn.startsWith("http")) {
     const cleanServer =
-      (meta.serverId || DEFAULT_SERVER_ID).replace(/^m/i, "") ||
-      DEFAULT_SERVER_ID;
+      (meta.serverId || resolveServerFromGalleryId(meta.galleryId))
+        .replace(/^m/i, "")
+        .trim() || resolveServerFromGalleryId(meta.galleryId);
     const cleanDir = (meta.loadDir || "001").replace(TRIM_SLASHES_REGEX, "");
-    baseCdn = `https://m${cleanServer}.imhentai.xxx/${cleanDir}/`;
+    const pathSegment =
+      meta.loadId && !cleanDir.includes("/")
+        ? `${cleanDir}/${meta.loadId.replace(TRIM_SLASHES_REGEX, "")}`
+        : cleanDir;
+    baseCdn = `https://m${cleanServer}.imhentai.xxx/${pathSegment}/`;
   }
   if (!baseCdn.endsWith("/")) {
     baseCdn += "/";
@@ -850,7 +954,7 @@ export function buildChapterPagesFromMeta(
   for (let pageNumber = 1; pageNumber <= count; pageNumber++) {
     const rawExt = extensionMap[String(pageNumber)] ?? safeDefaultExt;
     const cleanExt = sanitizeImageExtension(rawExt);
-    const url = `${baseCdn}${pageNumber}.${cleanExt}`;
+    const url = buildImageUrl(baseCdn, pageNumber, cleanExt);
     pages[pageNumber - 1] = {
       url,
       headers: PAGE_IMAGE_HEADERS,
@@ -869,14 +973,23 @@ export function parseChapterPagesFromHtml(
 }
 
 // ============================================================================
-// 2.2 Gallery Detail Parsing (/gallery/{id}/)
+// 2.3 Gallery Detail Parsing (/gallery/{id}/)
 // ============================================================================
+
+function parseCounterFromText(raw: string): number | undefined {
+  const match = /([\d,]+)/.exec(raw);
+  if (!match?.[1]) return undefined;
+  const val = parseInt(match[1].replace(/,/g, ""), 10);
+  return Number.isFinite(val) && val >= 0 ? val : undefined;
+}
 
 export function parseGalleryDetail(
   html: string,
   fallbackId = "1"
 ): ImHentaiGalleryDetail {
   const $ = cheerio.load(html);
+  $(".ranking_list").remove();
+
   const pageMeta = extractPageResolutionMeta(html, fallbackId, $);
   const id = pageMeta.galleryId || extractGalleryId(fallbackId) || "1";
 
@@ -913,6 +1026,8 @@ export function parseGalleryDetail(
   };
 
   let totalPages = pageMeta.totalPages;
+  let uploadedText: string | undefined;
+  let uploadedDate: Date | undefined;
 
   $(".right_details li, ul.galleries_info li, .galleries_info li").each(
     (_idx, liEl) => {
@@ -926,6 +1041,14 @@ export function parseGalleryDetail(
           if (!Number.isNaN(parsedPages) && parsedPages > 0) {
             totalPages = parsedPages;
           }
+        }
+      }
+
+      if (!uploadedText && POSTED_TEXT_REGEX.test(fullText)) {
+        const postedMatch = POSTED_TEXT_REGEX.exec(fullText);
+        if (postedMatch?.[1]) {
+          uploadedText = decodeHtmlEntities(postedMatch[1]);
+          uploadedDate = parseRelativeDate(uploadedText);
         }
       }
 
@@ -1032,11 +1155,41 @@ export function parseGalleryDetail(
     }
   });
 
+  // Extract likes / dislikes / favorites statistics
+  const likesRaw = $(
+    "#like_btn .badge, #like_btn span, .like_btn .badge, #likes_count, .likes_count"
+  )
+    .first()
+    .text();
+  const dislikesRaw = $(
+    "#dislike_btn .badge, #dislike_btn span, .dislike_btn .badge, #dislikes_count, .dislikes_count"
+  )
+    .first()
+    .text();
+  const favoritesRaw = $(
+    "#fav_btn .badge, #fav_btn span, .fav_btn .badge, #fav_count, .fav_count, .favorites_count"
+  )
+    .first()
+    .text();
+
+  const likes = parseCounterFromText(likesRaw);
+  const dislikes = parseCounterFromText(dislikesRaw);
+  const favorites = parseCounterFromText(favoritesRaw);
+
+  let rating: number | undefined;
+  if (likes !== undefined || dislikes !== undefined) {
+    const l = likes ?? 0;
+    const d = dislikes ?? 0;
+    if (l + d > 0) {
+      rating = Math.round((l / (l + d)) * 5 * 100) / 100;
+    }
+  }
+
   const relatedCards = parseRelatedGalleryCards($, $);
   const relatedItems: Item[] = relatedCards.map((card) => ({
     id: card.id,
     title: card.title,
-    subtitle: card.subtitle,
+    subtitle: card.categoryLabel,
     coverImage: card.thumbnailUrl,
     webUrl: card.webUrl,
     rating: ContentRating.ADULT,
@@ -1058,6 +1211,12 @@ export function parseGalleryDetail(
     categories,
     languages,
     tags,
+    uploadedText,
+    uploadedDate,
+    likes,
+    dislikes,
+    favorites,
+    rating,
     relatedItems: relatedItems.length > 0 ? relatedItems : undefined,
   };
 }
@@ -1085,6 +1244,10 @@ export function parseRelatedGalleryCards(
   return parseGalleryCards($, $container);
 }
 
+function buildTagDestination(namespace: string, label: string) {
+  return ItemListDestination({ key: `${namespace}:${toUrlSlug(label)}` }, label);
+}
+
 export function mapDetailToContent(
   detail: ImHentaiGalleryDetail,
   prefs: ImHentaiUserPreferences
@@ -1095,122 +1258,146 @@ export function mapDetailToContent(
     prefs
   );
 
-  const credits: Credit[] = detail.artists.map((artist) => ({
-    name: artist,
-    role: "Artist",
-  }));
+  const credits: Credit[] = [
+    ...detail.artists.map((artist) => ({
+      name: artist,
+      role: "Artist",
+      destination: buildTagDestination("artist", artist),
+    })),
+    ...detail.groups.map((group) => ({
+      name: group,
+      role: "Group",
+      destination: buildTagDestination("group", group),
+    })),
+  ];
 
   const genres: Tag[] = detail.tags.map((tag) => ({
-    id: tag.toLowerCase().replace(WHITESPACE_REGEX, "-"),
+    id: toUrlSlug(tag) || tag.toLowerCase().replace(WHITESPACE_REGEX, "-"),
     title: tag,
     rating: ContentRating.ADULT,
+    destination: buildTagDestination("tag", tag),
   }));
 
   const properties: TagSection[] = [];
 
-  if (detail.artists.length > 0) {
-    properties.push({
-      id: "artist",
-      title: "Artist",
-      namespace: "Artist",
-      tags: detail.artists.map((a) => ({
-        id: `artist:${a.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
-        title: a,
-        namespace: "Artist",
-      })),
-    } as TagSection);
-  }
-
-  if (detail.groups.length > 0) {
-    properties.push({
-      id: "group",
-      title: "Circle",
-      namespace: "Circle",
-      tags: detail.groups.map((g) => ({
-        id: `group:${g.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
-        title: g,
-        namespace: "Circle",
-      })),
-    } as TagSection);
-  }
-
   if (detail.parodies.length > 0) {
     properties.push({
       id: "parody",
-      title: "Parody",
-      namespace: "Parody",
+      title: "Parodies",
       tags: detail.parodies.map((p) => ({
-        id: `parody:${p.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
+        id: `parody:${toUrlSlug(p)}`,
         title: p,
-        namespace: "Parody",
+        destination: buildTagDestination("parody", p),
       })),
-    } as TagSection);
+    });
   }
 
   if (detail.characters.length > 0) {
     properties.push({
       id: "character",
-      title: "Character",
-      namespace: "Character",
+      title: "Characters",
       tags: detail.characters.map((c) => ({
-        id: `character:${c.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
+        id: `character:${toUrlSlug(c)}`,
         title: c,
-        namespace: "Character",
+        destination: buildTagDestination("character", c),
       })),
-    } as TagSection);
+    });
+  }
+
+  if (detail.artists.length > 0) {
+    properties.push({
+      id: "artist",
+      title: "Artists",
+      tags: detail.artists.map((a) => ({
+        id: `artist:${toUrlSlug(a)}`,
+        title: a,
+        destination: buildTagDestination("artist", a),
+      })),
+    });
+  }
+
+  if (detail.groups.length > 0) {
+    properties.push({
+      id: "group",
+      title: "Groups",
+      tags: detail.groups.map((g) => ({
+        id: `group:${toUrlSlug(g)}`,
+        title: g,
+        destination: buildTagDestination("group", g),
+      })),
+    });
   }
 
   if (detail.categories.length > 0) {
     properties.push({
       id: "category",
       title: "Category",
-      namespace: "Category",
       tags: detail.categories.map((cat) => ({
-        id: `category:${cat.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
+        id: `category:${toUrlSlug(cat)}`,
         title: cat,
-        namespace: "Category",
+        destination: buildTagDestination("category", cat),
       })),
-    } as TagSection);
+    });
   }
 
   if (detail.languages.length > 0) {
     properties.push({
       id: "language",
-      title: "Language",
-      namespace: "Language",
+      title: "Languages",
       tags: detail.languages.map((lang) => ({
-        id: `language:${lang.toLowerCase().replace(WHITESPACE_REGEX, "-")}`,
+        id: `language:${toUrlSlug(lang)}`,
         title: lang,
-        namespace: "Language",
+        destination: buildTagDestination("language", lang),
       })),
-    } as TagSection);
+    });
   }
 
+  // ReadingMode & ContentType
+  const hasVerticalTag = detail.tags.some((t) =>
+    VERTICAL_TAG_SET.has(t.trim().toLowerCase())
+  );
   const primaryCategory = detail.categories[0]?.toLowerCase() ?? "";
-  const isWestern = primaryCategory.includes("western");
-  const contentType = isWestern ? ContentType.COMIC : ContentType.MANGA;
-  const readingMode = isWestern
-    ? ReadingMode.PAGED_COMIC
-    : ReadingMode.PAGED_MANGA;
+  const isMangaStyle =
+    primaryCategory.includes("doujinshi") || primaryCategory.includes("manga");
+
+  let contentType: ContentType;
+  let readingMode: ReadingMode;
+  if (hasVerticalTag) {
+    const isManhwa = detail.tags.some((t) => {
+      const lower = t.trim().toLowerCase();
+      return lower === "webtoon" || lower === "manhwa";
+    });
+    contentType = isManhwa ? ContentType.MANHWA : ContentType.COMIC;
+    readingMode = ReadingMode.VERTICAL;
+  } else if (isMangaStyle) {
+    contentType = ContentType.MANGA;
+    readingMode = ReadingMode.PAGED_MANGA;
+  } else {
+    contentType = ContentType.COMIC;
+    readingMode = ReadingMode.PAGED_COMIC;
+  }
 
   const summaryLines: string[] = [];
   if (detail.categories.length > 0) {
     summaryLines.push(`Category: ${detail.categories.join(", ")}`);
   }
   if (detail.parodies.length > 0) {
-    summaryLines.push(`Parody: ${detail.parodies.join(", ")}`);
+    summaryLines.push(`Parodies: ${detail.parodies.join(", ")}`);
   }
   if (detail.characters.length > 0) {
     summaryLines.push(`Characters: ${detail.characters.join(", ")}`);
   }
   if (detail.groups.length > 0) {
-    summaryLines.push(`Circle / Group: ${detail.groups.join(", ")}`);
+    summaryLines.push(`Groups: ${detail.groups.join(", ")}`);
   }
   if (detail.artists.length > 0) {
-    summaryLines.push(`Artist: ${detail.artists.join(", ")}`);
+    summaryLines.push(`Artists: ${detail.artists.join(", ")}`);
   }
   if (detail.languages.length > 0) {
-    summaryLines.push(`Language: ${detail.languages.join(", ")}`);
+    summaryLines.push(`Languages: ${detail.languages.join(", ")}`);
+  }
+  if (detail.uploadedText) {
+    summaryLines.push(`Posted: ${detail.uploadedText}`);
   }
   summaryLines.push(`Pages: ${detail.totalPages}`);
 
@@ -1222,6 +1409,9 @@ export function mapDetailToContent(
   }
   if (detail.languages.length > 0) {
     additionalDetails.Language = detail.languages.join(", ");
+  }
+  if (detail.uploadedText) {
+    additionalDetails.Posted = detail.uploadedText;
   }
 
   const content: ImHentaiContent = {
@@ -1236,6 +1426,15 @@ export function mapDetailToContent(
     additionalDetails,
     creators: detail.artists,
   };
+
+  if (detail.rating !== undefined || detail.favorites !== undefined) {
+    content.statistics = {
+      ...(detail.rating !== undefined ? { rating: detail.rating } : {}),
+      ...(detail.favorites !== undefined
+        ? { favorites: detail.favorites }
+        : {}),
+    };
+  }
 
   if (display.additionalTitles.length > 0) {
     content.additionalTitles = display.additionalTitles;
@@ -1253,18 +1452,17 @@ export function mapDetailToContent(
     content.characters = detail.characters.map((name) => ({
       name,
       role: "Character",
+      destination: buildTagDestination("character", name),
     }));
   }
   if (detail.relatedItems && detail.relatedItems.length > 0) {
     content.collections = [
       {
         id: "related",
-        title: "Related Works",
+        title: "Related Galleries",
         items: detail.relatedItems,
       },
     ];
-    (content as unknown as Record<string, unknown>).relatedContent =
-      detail.relatedItems;
   }
 
   return content;
@@ -1273,7 +1471,7 @@ export function mapDetailToContent(
 export function buildSingleGalleryChapter(
   detail: Pick<
     ImHentaiGalleryDetail,
-    "id" | "totalPages" | "languages" | "groups" | "artists"
+    "id" | "totalPages" | "languages" | "uploadedDate"
   >
 ): Chapter {
   const id = detail.id || "1";
@@ -1281,12 +1479,12 @@ export function buildSingleGalleryChapter(
   let language = "en";
   if (langRaw.includes("jap") || langRaw === "jp" || langRaw === "ja") {
     language = "ja";
-  } else if (langRaw.includes("chin") || langRaw === "zh") {
-    language = "zh";
   } else if (langRaw.includes("span") || langRaw === "es") {
     language = "es";
   } else if (langRaw.includes("fren") || langRaw === "fr") {
     language = "fr";
+  } else if (langRaw.includes("kor") || langRaw === "kr" || langRaw === "ko") {
+    language = "ko";
   } else if (langRaw.includes("germ") || langRaw === "de") {
     language = "de";
   } else if (langRaw.includes("russ") || langRaw === "ru") {
@@ -1302,13 +1500,13 @@ export function buildSingleGalleryChapter(
     number: 1,
     title: `Complete Gallery${pageLabel}`,
     language,
-    date: new Date(),
-    webUrl: `${BASE_URL}/view/${id}/1/`,
+    date: detail.uploadedDate ?? new Date(),
+    webUrl: buildGalleryUrl(id),
   };
 }
 
 // ============================================================================
-// HTTP & Scraper Client
+// Pure Native IMHentai HTTP & Scraper Client
 // ============================================================================
 
 export class ImHentaiScraperClient {
@@ -1319,11 +1517,6 @@ export class ImHentaiScraperClient {
     const builder = new NetworkClientBuilder()
       .setRateLimit(RATE_LIMIT_PER_SECOND, 1)
       .addRequestInterceptor(async (request: NetworkRequest) => {
-        // If requesting e-hentai endpoints, do not overwrite e-hentai Referer
-        const targetUrl = request.url || "";
-        if (targetUrl.includes("e-hentai.org")) {
-          return request;
-        }
         request.headers = {
           ...DEFAULT_HEADERS,
           ...(request.headers ?? {}),
@@ -1348,12 +1541,8 @@ export class ImHentaiScraperClient {
       ? url
       : `${BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
 
-    const headers = targetUrl.includes("e-hentai.org")
-      ? { "User-Agent": DEFAULT_USER_AGENT }
-      : DEFAULT_HEADERS;
-
     const response = await this.client.get(targetUrl, {
-      headers,
+      headers: DEFAULT_HEADERS,
     });
 
     if (isCloudflareChallenge(response)) {
@@ -1365,69 +1554,21 @@ export class ImHentaiScraperClient {
       : String(response.data ?? "");
   }
 
-  public buildFeedUrl(
-    feedKey: string,
-    page: number,
-    prefs: ImHentaiUserPreferences,
-    sortBy?: string
-  ): string {
-    return buildFeedUrl(feedKey, page, prefs, sortBy);
-  }
-
-  public buildSearchUrl(
-    params: ImHentaiExploreParams,
-    prefs: ImHentaiUserPreferences
-  ): string {
-    return buildSearchUrl(params, prefs);
-  }
-
   public async fetchFeedItems(
     feedKey: string,
     page: number,
     prefs?: ImHentaiUserPreferences,
-    sortBy?: string,
-    sortAscending?: boolean
+    sortBy?: string
   ): Promise<PagedItemList> {
     const resolvedPrefs = prefs ?? (await getUserPreferences());
+    const safePage = Math.max(1, page || 1);
+    const route = buildFeedRoute(feedKey, safePage, resolvedPrefs, sortBy);
 
-    // Map timeframe discovery feed keys to E-Hentai Discovery Bridge
-    const ehentaiKeyMap: Record<string, string> = {
-      [BROWSE_FEED_KEYS.POPULAR_DAILY]: BROWSE_FEED_KEYS.POPULAR_DAILY,
-      [BROWSE_FEED_KEYS.POPULAR_WEEKLY]: BROWSE_FEED_KEYS.POPULAR_WEEKLY,
-      [BROWSE_FEED_KEYS.POPULAR_MONTHLY]: BROWSE_FEED_KEYS.POPULAR_MONTHLY,
-      [BROWSE_FEED_KEYS.TOP_RATED_DAILY]: BROWSE_FEED_KEYS.TOP_RATED_DAILY,
-      [BROWSE_FEED_KEYS.TOP_RATED_WEEKLY]: BROWSE_FEED_KEYS.TOP_RATED_WEEKLY,
-      [BROWSE_FEED_KEYS.TOP_RATED_MONTHLY]: BROWSE_FEED_KEYS.TOP_RATED_MONTHLY,
-      [HOME_SECTION_KEYS.POPULAR_TODAY]: BROWSE_FEED_KEYS.POPULAR_DAILY,
-      [HOME_SECTION_KEYS.POPULAR_THIS_WEEK]: BROWSE_FEED_KEYS.POPULAR_WEEKLY,
-      // Legacy aliases
-      [BROWSE_FEED_KEYS.TRENDING]: BROWSE_FEED_KEYS.POPULAR_DAILY,
-      [BROWSE_FEED_KEYS.POPULAR]: BROWSE_FEED_KEYS.POPULAR_WEEKLY,
-      [BROWSE_FEED_KEYS.TOP_RATED]: BROWSE_FEED_KEYS.TOP_RATED_WEEKLY,
-      [HOME_SECTION_KEYS.TRENDING_NOW]: BROWSE_FEED_KEYS.POPULAR_DAILY,
-      [HOME_SECTION_KEYS.SPOTLIGHT]: BROWSE_FEED_KEYS.POPULAR_DAILY,
-    };
+    const html = await this.fetchHtml(route.url);
+    const $ = cheerio.load(html);
+    $(".ranking_list").remove();
 
-    const mappedKey = ehentaiKeyMap[feedKey];
-    if (mappedKey) {
-      const res = await fetchEHentaiFeedItems(
-        this.client,
-        mappedKey,
-        page,
-        resolvedPrefs
-      );
-      if (sortBy === "title") {
-        const dir = sortAscending === false ? -1 : 1;
-        res.items.sort((a, b) => a.title.localeCompare(b.title) * dir);
-      }
-      return res;
-    }
-
-    // Chronological latest releases and category listings on IMHentai
-    const url = this.buildFeedUrl(feedKey, page, resolvedPrefs, sortBy);
-    const html = await this.fetchHtml(url);
-    const cards = parseGalleryCards(html);
-
+    const cards = parseGalleryCards($);
     if (cards.length === 0) {
       return {
         items: [],
@@ -1435,31 +1576,27 @@ export class ImHentaiScraperClient {
       };
     }
 
-    let overrideCategories: ReadonlySet<string> | undefined;
-    const normFeedCategory = normalizeCategoryToken(feedKey);
-    if (normFeedCategory) {
-      overrideCategories = new Set([normFeedCategory]);
-    }
-
     const items = filterAndMapGalleryCards(cards, resolvedPrefs, {
-      overrideCategories,
+      effectiveLanguage: route.effectiveLanguage,
+      enabledCategories: route.enabledCategories,
+      blacklistSet: route.blacklistSet,
     });
 
-    if (sortBy === "title") {
-      const dir = sortAscending === false ? -1 : 1;
-      items.sort((a, b) => a.title.localeCompare(b.title) * dir);
-    }
+    const { hasNextPage, total } = parsePaginationMeta(
+      html,
+      $,
+      safePage,
+      cards.length
+    );
 
-    const hasNextPage =
-      cards.length > 0 &&
-      (html.includes(`page=${(page || 1) + 1}`) ||
-        html.includes('class="next"') ||
-        cards.length >= 20);
-
-    return {
+    const result: PagedItemList = {
       items,
       isLastPage: !hasNextPage,
     };
+    if (total !== undefined) {
+      result.total = total;
+    }
+    return result;
   }
 
   public async fetchSearchResults(
@@ -1467,29 +1604,60 @@ export class ImHentaiScraperClient {
     prefs?: ImHentaiUserPreferences
   ): Promise<PagedItemList> {
     const resolvedPrefs = prefs ?? (await getUserPreferences());
+    const safePage = Math.max(1, params.page ?? 1);
 
-    if (
-      !params.query?.trim() &&
-      (!params.tags?.include || params.tags.include.length === 0)
-    ) {
-      const isPopular =
-        params.sortBy === "popular" ||
-        params.sortBy === "popularity" ||
-        params.sortBy === "pp" ||
-        params.sortBy === "most_viewed";
-      return this.fetchFeedItems(
-        isPopular ? BROWSE_FEED_KEYS.POPULAR_WEEKLY : BROWSE_FEED_KEYS.LATEST,
-        params.page ?? 1,
-        resolvedPrefs,
-        params.sortBy,
-        params.sortAscending
+    // 1. Direct gallery ID, deep link, or random gallery shortcut
+    const directTarget = detectDirectSearchTarget(params);
+    if (directTarget) {
+      if (safePage > 1) {
+        return { items: [], isLastPage: true };
+      }
+
+      const targetUrl =
+        directTarget.type === "random"
+          ? buildRandomUrl()
+          : buildGalleryUrl(directTarget.id);
+      const html = await this.fetchHtml(targetUrl);
+      const detail = parseGalleryDetail(
+        html,
+        directTarget.type === "gallery" ? directTarget.id : "1"
       );
+
+      this.setCachedGalleryDetail(detail.id, detail);
+
+      const display = formatGalleryTitleDisplay(
+        detail.title,
+        detail.japaneseTitle,
+        resolvedPrefs
+      );
+      const subtitleParts: string[] = [];
+      if (detail.categories[0]) subtitleParts.push(detail.categories[0]);
+      if (detail.languages[0]) subtitleParts.push(detail.languages[0]);
+
+      return {
+        items: [
+          {
+            id: detail.id,
+            title: display.title,
+            subtitle:
+              subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined,
+            coverImage: detail.coverImage,
+            webUrl: detail.webUrl,
+            rating: ContentRating.ADULT,
+          },
+        ],
+        isLastPage: true,
+        total: 1,
+      };
     }
 
-    const url = this.buildSearchUrl(params, resolvedPrefs);
-    const html = await this.fetchHtml(url);
-    const cards = parseGalleryCards(html);
+    // 2. Normal native routing (/home/, /language/, /search/, /advsearch/)
+    const route = buildRouteUrl({ ...params, page: safePage }, resolvedPrefs);
+    const html = await this.fetchHtml(route.url);
+    const $ = cheerio.load(html);
+    $(".ranking_list").remove();
 
+    const cards = parseGalleryCards($);
     if (cards.length === 0) {
       return {
         items: [],
@@ -1497,64 +1665,66 @@ export class ImHentaiScraperClient {
       };
     }
 
-    let overrideCategories: ReadonlySet<string> | undefined;
-    if (params.categories?.include && params.categories.include.length > 0) {
-      const set = new Set<string>();
-      for (const c of params.categories.include) {
-        const norm = normalizeCategoryToken(c);
-        if (norm) set.add(norm);
-      }
-      if (set.size > 0) {
-        overrideCategories = set;
-      }
-    }
-
     const items = filterAndMapGalleryCards(cards, resolvedPrefs, {
-      overrideCategories,
-      overrideLanguage: params.language,
-      extraExcludedTags: params.tags?.exclude,
-      requiredIncludedTags: params.tags?.include,
+      effectiveLanguage: route.effectiveLanguage,
+      enabledCategories: route.enabledCategories,
+      blacklistSet: route.blacklistSet,
     });
 
-    if (params.sortBy === "title") {
-      const dir = params.sortAscending === false ? -1 : 1;
-      items.sort((a, b) => a.title.localeCompare(b.title) * dir);
-    }
+    const { hasNextPage, total } = parsePaginationMeta(
+      html,
+      $,
+      safePage,
+      cards.length
+    );
 
-    const page = params.page ?? 1;
-    const hasNextPage =
-      cards.length > 0 &&
-      (html.includes(`page=${page + 1}`) ||
-        html.includes('class="next"') ||
-        cards.length >= 20);
-
-    return {
+    const result: PagedItemList = {
       items,
       isLastPage: !hasNextPage,
     };
+    if (total !== undefined) {
+      result.total = total;
+    }
+    return result;
   }
 
-  public async fetchGalleryDetail(
-    contentId: string
-  ): Promise<ImHentaiGalleryDetail> {
-    const id = extractGalleryId(contentId);
-    const now = Date.now();
-    const cached = this.galleryCache.get(id);
-    if (cached && now - cached.timestamp < GALLERY_CACHE_TTL_MS) {
-      return cached.detail;
+  private getCachedGalleryDetail(id: string): ImHentaiGalleryDetail | undefined {
+    const entry = this.galleryCache.get(id);
+    if (!entry) return undefined;
+    if (Date.now() - entry.timestamp >= GALLERY_CACHE_TTL_MS) {
+      this.galleryCache.delete(id);
+      return undefined;
     }
+    return entry.detail;
+  }
 
-    const url = `${BASE_URL}/gallery/${id}/`;
-    const html = await this.fetchHtml(url);
-    const detail = parseGalleryDetail(html, id);
-
+  private setCachedGalleryDetail(
+    id: string,
+    detail: ImHentaiGalleryDetail
+  ): void {
     if (this.galleryCache.size >= GALLERY_CACHE_MAX_ENTRIES) {
       const oldestKey = this.galleryCache.keys().next().value;
       if (oldestKey !== undefined) {
         this.galleryCache.delete(oldestKey);
       }
     }
-    this.galleryCache.set(id, { timestamp: now, detail });
+    this.galleryCache.set(id, { timestamp: Date.now(), detail });
+  }
+
+  public async fetchGalleryDetail(
+    contentId: string
+  ): Promise<ImHentaiGalleryDetail> {
+    const id = extractGalleryId(contentId);
+    const cached = this.getCachedGalleryDetail(id);
+    if (cached) {
+      return cached;
+    }
+
+    const url = buildGalleryUrl(id);
+    const html = await this.fetchHtml(url);
+    const detail = parseGalleryDetail(html, id);
+
+    this.setCachedGalleryDetail(id, detail);
     return detail;
   }
 
@@ -1568,9 +1738,9 @@ export class ImHentaiScraperClient {
 
   public async fetchChapters(contentId: string): Promise<Chapter[]> {
     const id = extractGalleryId(contentId);
-    const cached = this.galleryCache.get(id);
+    const cached = this.getCachedGalleryDetail(id);
     if (cached) {
-      return [buildSingleGalleryChapter(cached.detail)];
+      return [buildSingleGalleryChapter(cached)];
     }
     const detail = await this.fetchGalleryDetail(id);
     return [buildSingleGalleryChapter(detail)];
@@ -1581,13 +1751,13 @@ export class ImHentaiScraperClient {
     chapterId: string
   ): Promise<ChapterPage[]> {
     const id = extractGalleryId(contentId || chapterId);
-    const cached = this.galleryCache.get(id);
+    const cached = this.getCachedGalleryDetail(id);
     if (
       cached &&
-      cached.detail.totalPages > 0 &&
-      (cached.detail.baseUrl || cached.detail.loadDir)
+      cached.totalPages > 0 &&
+      (cached.baseUrl || cached.loadDir)
     ) {
-      return buildChapterPagesFromMeta(cached.detail);
+      return buildChapterPagesFromMeta(cached);
     }
 
     const detail = await this.fetchGalleryDetail(id);

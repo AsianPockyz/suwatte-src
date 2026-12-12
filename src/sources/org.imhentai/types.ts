@@ -27,56 +27,54 @@ declare module "@suwatte/toolchain" {
 (SuwatteContentRating as unknown as Record<string, number>).ADULT =
   SuwatteContentRating.MATURE;
 
-export type ImHentaiCategoryId =
+export type ImHentaiCategorySlug =
   | "doujinshi"
   | "manga"
+  | "artist-cg"
+  | "game-cg"
   | "western"
-  | "imageset"
-  | "artistcg"
-  | "gamecg"
-  | "cosplay";
+  | "image-set";
 
-export type ImHentaiLanguageId =
-  | "en"
-  | "jp"
-  | "zh"
-  | "es"
-  | "fr"
-  | "kr"
-  | "de"
-  | "ru"
-  | "all";
+export type ImHentaiLanguageSlug =
+  | "all"
+  | "english"
+  | "japanese"
+  | "spanish"
+  | "french"
+  | "korean"
+  | "german"
+  | "russian"
+  | "speechless";
 
-export type ImHentaiTitlePreference = "english" | "japanese";
+export type ImHentaiTitleDisplay = "full" | "clean" | "subtitle";
 
-export interface Property {
-  id: string;
-  title: string;
-  namespace?: string;
+export type ImHentaiSortKey = "lt" | "pp" | "tr" | "dl";
+
+export type ImHentaiNamespace =
+  | "tag"
+  | "artist"
+  | "group"
+  | "parody"
+  | "character"
+  | "category"
+  | "language";
+
+export interface ImHentaiStructuredToken {
+  sign: "+" | "-";
+  namespace: ImHentaiNamespace;
+  value: string;
+}
+
+export interface ImHentaiHiddenTag {
+  namespace: ImHentaiNamespace;
+  value: string;
 }
 
 export interface ImHentaiUserPreferences {
-  categories: ImHentaiCategoryId[];
-  language: ImHentaiLanguageId;
-  titlePreference: ImHentaiTitlePreference;
-  tropeExclusions: string[];
-  customBlacklist: string;
-  bufferDepth: string;
-}
-
-export interface EHentaiGalleryRef {
-  gid: number;
-  token: string;
-}
-
-export interface EHentaiGalleryMetadata {
-  gid: number;
-  token: string;
-  title: string;
-  title_jpn?: string;
-  category: string;
-  tags: string[];
-  thumb?: string;
+  language: ImHentaiLanguageSlug;
+  hiddenTags: string;
+  excludedCategories: ImHentaiCategorySlug[];
+  titleDisplay: ImHentaiTitleDisplay;
 }
 
 export interface ImHentaiSourceConfiguration extends SourceConfiguration {
@@ -90,33 +88,37 @@ export interface ImHentaiChapterPage extends ChapterPage {
   headers: Readonly<Record<string, string>>;
 }
 
+export interface ImHentaiPageDimension {
+  width: number;
+  height: number;
+}
+
 export interface ImHentaiGalleryCard {
   id: string;
   title: string;
-  subtitle?: string;
   japaneseTitle?: string;
   thumbnailUrl: string;
   webUrl: string;
-  category?: string;
-  language?: string;
+  category?: ImHentaiCategorySlug;
+  categoryLabel?: string;
+  language?: ImHentaiLanguageSlug;
+  languageLabel?: string;
   tags: string[];
-  totalPages?: number;
   serverId?: string;
   loadDir?: string;
   baseUrl?: string;
-  baseImageUrl?: string;
-  isJapaneseRaw?: boolean;
 }
 
 export interface ImHentaiPageResolutionMeta {
   galleryId: string;
   loadDir: string;
+  loadId?: string;
   serverId: string;
   totalPages: number;
   extensionMap: Readonly<Record<string, string>>;
+  pageDimensions?: Readonly<Record<string, ImHentaiPageDimension>>;
   defaultExt: string;
   baseUrl?: string;
-  baseImageUrl?: string;
 }
 
 export interface ImHentaiGalleryDetail extends ImHentaiPageResolutionMeta {
@@ -134,6 +136,9 @@ export interface ImHentaiGalleryDetail extends ImHentaiPageResolutionMeta {
   languages: string[];
   tags: string[];
   uploadedText?: string;
+  uploadedDate?: Date;
+  likes?: number;
+  dislikes?: number;
   favorites?: number;
   rating?: number;
   relatedItems?: Item[];
@@ -152,12 +157,18 @@ export interface ImHentaiExploreParams {
   query?: string;
   page?: number;
   feedKey?: string;
-  sortBy?: "latest" | "popular" | "title" | string;
-  sortAscending?: boolean;
+  sortBy?: ImHentaiSortKey | string;
   category?: string;
   categories?: TriStateSelection;
-  tags?: TriStateSelection;
   language?: string;
+  tags?: string;
+  artists?: string;
+  groups?: string;
+  parodies?: string;
+  characters?: string;
+  speechless?: boolean;
+  random?: boolean;
+  taxonomyToken?: { namespace: ImHentaiNamespace; value: string };
 }
 
 export interface HomeProvider {

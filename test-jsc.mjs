@@ -2390,7 +2390,7 @@ console.log(
 // PART 2: IMHentai (org.imhentai.stt) Isolated JavaScriptCore Sandbox Test
 // ============================================================================
 
-console.log("\n=== Isolated JavaScriptCore Sandbox Test: IMHentai (Version 1.6) ===");
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: IMHentai (Version 2.0) ===");
 
 const imSttPath = path.resolve("./dist/sources/org.imhentai.stt");
 assert.ok(fs.existsSync(imSttPath), `Bundle file not found at ${imSttPath}`);
@@ -2423,7 +2423,7 @@ const sampleListingHtml = `
         <a href="/gallery/123456/">[Circle Alpha (Artist Beta)] Blue Archive Summer Special [English]</a>
       </div>
       <div class="subtitle">[サークルアルファ] ブルーアーカイブ夏コミ新刊</div>
-      <span class="lang">English</span>
+      <a href="/language/english/">English</a>
     </div>
 
     <div class="thumb" data-tags="full color,romance,office lady">
@@ -2437,7 +2437,7 @@ const sampleListingHtml = `
         <a href="/gallery/234567/">[Author Gamma] Office Romance Tankoubon [English]</a>
       </div>
       <div class="subtitle">[著者ガンマ] オフィスロマンス単行本</div>
-      <span class="lang">English</span>
+      <a href="/language/english/">English</a>
     </div>
 
     <div class="thumb" data-tags="netorare,cheating,big breasts">
@@ -2487,7 +2487,7 @@ const sampleListingHtml = `
         <a href="/gallery/678901/">[Original] Raw Untranslated Japanese Gallery [RAW]</a>
       </div>
       <div class="subtitle">[オリジナル] 日本語の同人誌 raw</div>
-      <span class="lang">Japanese</span>
+      <a href="/language/japanese/">Japanese</a>
     </div>
   </div>
   <ul class="pagination">
@@ -2573,30 +2573,16 @@ const sampleGalleryDetailHtml = `
 </html>
 `;
 
-const sampleEHentaiHtml = `
-<html>
-<body>
-  <div class="itg gltc">
-    <a href="https://e-hentai.org/g/123456/5uqtji3sho/">Test Gallery</a>
-  </div>
-</body>
-</html>
-`;
-
 class MockImHentaiNetworkClient {
   constructor(builder) {
     this.builder = builder;
   }
 
   async get(url, _config = {}) {
-    imLastRequestedUrl = url;
-    if (url.includes("e-hentai.org")) {
-      return {
-        status: 200,
-        headers: { "content-type": "text/html; charset=utf-8" },
-        data: sampleEHentaiHtml,
-      };
+    if (url.includes("e-hentai.org") || url.includes("exhentai.org")) {
+      throw new Error(`Unexpected E-Hentai request: ${url}`);
     }
+    imLastRequestedUrl = url;
     if (url.includes("/gallery/")) {
       imGalleryFetchCount++;
       return {
@@ -2610,29 +2596,6 @@ class MockImHentaiNetworkClient {
       headers: { "content-type": "text/html; charset=utf-8" },
       data: sampleListingHtml,
     };
-  }
-
-  async post(url, body, _config = {}) {
-    imLastRequestedUrl = url;
-    if (url.includes("api.e-hentai.org")) {
-      return {
-        status: 200,
-        headers: { "content-type": "application/json" },
-        data: {
-          gmetadata: [
-            {
-              gid: 123456,
-              token: "5uqtji3sho",
-              title: "[Circle Alpha (Artist Beta)] Blue Archive Summer Special [English]",
-              title_jpn: "[サークルアルファ (アーティストベータ)] ブルーアーカイブ夏コミ新刊",
-              category: "Doujinshi",
-              tags: ["language:english", "parody:blue archive"],
-            },
-          ],
-        },
-      };
-    }
-    return { status: 200, data: {} };
   }
 }
 
@@ -2716,18 +2679,13 @@ assert.ok(
 const imMetadata = ImSourcePackage.SourceMetadata;
 assert.equal(imMetadata.id, "org.imhentai", "IMHentai ID must be org.imhentai");
 assert.equal(imMetadata.name, "IMHentai", "IMHentai name must be IMHentai");
-assert.ok(
-  imMetadata.version === 1.6 ||
-    imMetadata.version === 1.7 ||
-    imMetadata.version === 1.9,
-  "IMHentai version must be numeric (1.6, 1.7, or 1.9)"
-);
+assert.equal(imMetadata.version, 2.0, "IMHentai version must be numeric 2.0");
 assert.equal(imMetadata.website, "https://imhentai.xxx");
 assert.equal(imMetadata.rating, 2, "IMHentai rating must be ContentRating.ADULT (2)");
 assert.equal(imMetadata.thumbnail, "imhentai.png");
 assert.equal(
   JSON.stringify(imMetadata.languages),
-  JSON.stringify(["en", "ja", "zh", "es", "fr", "de", "ru"])
+  JSON.stringify(["en", "ja", "es", "fr", "ko", "de", "ru"])
 );
 assert.equal(imMetadata.minSupportedAppVersion, undefined);
 SourceInfoSchema.parse({
@@ -2740,13 +2698,8 @@ assert.ok(
   imRunner,
   "ImSourcePackage.bootstrap() must return a valid runner instance"
 );
-assert.ok(
-  imRunner.info.version === 1.6 ||
-    imRunner.info.version === 1.7 ||
-    imRunner.info.version === 1.9,
-  "Runner info.version must be 1.6, 1.7, or 1.9"
-);
-console.log("PASS: org.imhentai.stt evaluated and bootstrapped cleanly in pure JSC sandbox (v1.6).");
+assert.equal(imRunner.info.version, 2.0, "Runner info.version must be 2.0");
+console.log("PASS: org.imhentai.stt evaluated and bootstrapped cleanly in pure JSC sandbox (v2.0).");
 
 // 2. Verify IMHentai getConfiguration()
 const imConfig = imRunner.getConfiguration();
@@ -2774,15 +2727,12 @@ console.log("PASS: IMHentai getConfiguration() adheres to SourceConfigurationSch
 const imFeeds = await imRunner.getCustomFeeds();
 const expectedImFeeds = [
   { id: "discover", title: "Discover" },
-  { id: "popular_daily", title: "Popular (Daily)" },
-  { id: "popular_weekly", title: "Popular (Weekly)" },
-  { id: "popular_monthly", title: "Popular (Monthly)" },
-  { id: "top_rated_daily", title: "Top Rated (Daily)" },
-  { id: "top_rated_weekly", title: "Top Rated (Weekly)" },
-  { id: "top_rated_monthly", title: "Top Rated (Monthly)" },
-  { id: "latest", title: "Latest Releases" },
+  { id: "latest", title: "Latest" },
+  { id: "popular", title: "Popular" },
+  { id: "top_rated", title: "Top Rated" },
+  { id: "downloaded", title: "Most Downloaded" },
 ];
-assert.equal(imFeeds.length, 8, "IMHentai must expose 8 custom browse feeds");
+assert.equal(imFeeds.length, 5, "IMHentai must expose 5 custom browse feeds");
 for (let i = 0; i < expectedImFeeds.length; i++) {
   assert.equal(imFeeds[i].id, expectedImFeeds[i].id);
   assert.equal(imFeeds[i].title, expectedImFeeds[i].title);
@@ -2791,86 +2741,69 @@ for (let i = 0; i < expectedImFeeds.length; i++) {
 
 const imHomePage = await imRunner.getHomePage();
 HomePageSchema.parse(imHomePage);
-assert.equal(imHomePage.feeds.length, 8, "getHomePage() must also include all 8 feeds");
+assert.equal(imHomePage.feeds.length, 5, "getHomePage() must include all 5 feeds");
 
 const imHomeSections = await imRunner.getItemPage("home", 1);
 ItemPageResponseSchema.parse(imHomeSections);
 assert.equal(
   imHomeSections.sections.length,
-  3,
-  "IMHentai home page must have 3 curated sections (Popular Today, Popular This Week, Latest Releases)"
+  4,
+  "IMHentai home page must have 4 curated sections (Latest, Popular, Top Rated, Most Downloaded)"
 );
-assert.equal(imHomeSections.sections[0].id, "popular_today");
-assert.equal(imHomeSections.sections[1].id, "popular_this_week");
-assert.equal(imHomeSections.sections[2].id, "latest_releases");
+assert.equal(imHomeSections.sections[0].id, "latest");
+assert.equal(imHomeSections.sections[1].id, "popular");
+assert.equal(imHomeSections.sections[2].id, "top_rated");
+assert.equal(imHomeSections.sections[3].id, "downloaded");
 
-// Verify feeds load items with client-side language safety guard active
 for (const feed of expectedImFeeds) {
   const listRes = await imRunner.getItemList({ key: feed.id }, 1);
   PagedItemListSchema.parse(listRes);
 }
-console.log("PASS: IMHentai getCustomFeeds(), getHomePage(), getItemPage(), and getItemList() pass schema validation with language safety guard.");
+console.log("PASS: IMHentai getCustomFeeds(), getHomePage(), getItemPage(), and getItemList() pass schema validation.");
 
-// 4. Verify IMHentai getPreferenceMenu() & Preference Filtering / Query Mapping
+// 4. Verify IMHentai getPreferenceMenu() & Native Routing / Filtering
 const imPrefMenu = await imRunner.getPreferenceMenu();
 UIFormSchema.parse(imPrefMenu);
 const imSettingsPage = await imRunner.getSettingsPage();
 UIFormSchema.parse(imSettingsPage);
 assert.equal(
   imPrefMenu.sections.length,
-  6,
-  "IMHentai preference menu must contain 6 sections (Buffer Depth, Languages, Categories, Exclusions, Blacklist, Title Display)"
+  4,
+  "IMHentai preference menu must contain 4 sections (Language, Hidden Tags, Excluded Categories, Title Display)"
 );
 
-// Verify popular feed endpoint routing (routes to E-Hentai discovery bridge)
-await imRunner.getItemList({ key: "popular" }, 2);
-assert.ok(
-  imLastRequestedUrl.includes("e-hentai.org"),
-  `Expected e-hentai endpoint for popular feed, got ${imLastRequestedUrl}`
-);
-
-// Verify trending feed endpoint routing (routes to E-Hentai discovery bridge)
-await imRunner.getItemList({ key: "trending" }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("e-hentai.org"),
-  `Expected e-hentai endpoint for trending feed, got ${imLastRequestedUrl}`
-);
-
-// Verify latest feed endpoint routing (/?page={page})
+// Verify default English native routing
 await imRunner.getItemList({ key: "latest" }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("page=1"),
-  `Expected latest releases URL with page=1, got ${imLastRequestedUrl}`
-);
+assert.equal(imLastRequestedUrl, "https://imhentai.xxx/language/english/");
 
-// Verify top_rated feed endpoint routing (routes to E-Hentai discovery bridge)
+await imRunner.getItemList({ key: "popular" }, 2);
+assert.equal(imLastRequestedUrl, "https://imhentai.xxx/language/english/popular/?page=2");
+
 await imRunner.getItemList({ key: "top_rated" }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("e-hentai.org"),
-  `Expected e-hentai endpoint for top_rated feed, got ${imLastRequestedUrl}`
-);
+assert.ok(imLastRequestedUrl.includes("/search/?") && imLastRequestedUrl.includes("tr=1"));
 
-// 4b. Verify Search Filters (Single-Select Category) & Sort Options (v1.6)
+// 4b. Verify Search Filters (9) & Sort Options (4) (v2.0)
 const imSearchFilters = await imRunner.getSearchFilters();
-assert.equal(imSearchFilters.length, 1, "Expected single-select Category search filter");
-assert.equal(imSearchFilters[0].id, "category");
-assert.equal(imSearchFilters[0].title, "Category");
-SearchFilterSchema.parse(imSearchFilters[0]);
+assert.equal(imSearchFilters.length, 9, "Expected 9 search filters");
+for (const sf of imSearchFilters) {
+  SearchFilterSchema.parse(sf);
+}
 
 const imSortOptions = await imRunner.getSortOptions();
 SortOptionsSchema.parse(imSortOptions);
-assert.equal(imSortOptions.options.length, 3, "Expected 3 sort options");
-assert.equal(imSortOptions.options[0].id, "latest");
-assert.equal(imSortOptions.options[1].id, "popular");
-assert.equal(imSortOptions.options[2].id, "title");
+assert.equal(imSortOptions.options.length, 4, "Expected 4 sort options");
+assert.deepEqual(
+  Array.from(imSortOptions.options, (o) => o.id),
+  ["lt", "pp", "tr", "dl"]
+);
 console.log("PASS: Search filters and sort options verified.");
 
-// 4c. Verify In-App Search with Category Dropdown, Sorting & Active Language (v1.6)
+// 4c. Verify In-App Search with Category Select, Sorting & Active Language (v2.0)
 const filteredSearchRes = await imRunner.getSearchResults(
   {
     query: "naruto",
     filters: { category: "doujinshi" },
-    sort: { key: "popular" },
+    sort: { key: "pp" },
   },
   1
 );
@@ -2884,59 +2817,19 @@ assert.ok(
   `Search URL MUST contain apply=Search trigger: ${imLastRequestedUrl}`
 );
 assert.ok(
-  imLastRequestedUrl.includes("&pp=1&lt=0"),
-  `Search URL must contain popularity sort flag &pp=1&lt=0: ${imLastRequestedUrl}`
+  imLastRequestedUrl.includes("lt=0&pp=1&tr=0&dl=0"),
+  `Search URL must contain popularity sort flag pp=1: ${imLastRequestedUrl}`
 );
 assert.ok(
-  imLastRequestedUrl.includes("&d=1&m=0&w=0&i=0&a=0&g=0"),
-  `Search URL must contain full category flags &d=1&m=0&w=0&i=0&a=0&g=0: ${imLastRequestedUrl}`
+  imLastRequestedUrl.includes("d=1&m=0&a=0&g=0&w=0&i=0"),
+  `Search URL must contain full category flags d=1&m=0&a=0&g=0&w=0&i=0: ${imLastRequestedUrl}`
 );
 assert.ok(
-  imLastRequestedUrl.includes("&en=1&jp=0&es=0&fr=0&kr=0&de=0&ru=0"),
-  `Search URL must contain full language flags &en=1&jp=0&es=0&fr=0&kr=0&de=0&ru=0: ${imLastRequestedUrl}`
+  imLastRequestedUrl.includes("en=1&jp=0&es=0&fr=0&kr=0&de=0&ru=0"),
+  `Search URL must contain full language flags en=1&jp=0...: ${imLastRequestedUrl}`
 );
-console.log("PASS: In-app search URL generation with apply=Search, full 1/0 category flags, full language flags, and popularity sort verified.");
 
-// 4d. Verify Native Category Feed Path Routing (Section 2)
-await imRunner.getItemList({ key: "doujinshi" }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("/category/doujinshi/?page=1"),
-  `Expected /category/doujinshi/?page=1, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "doujinshi", sort: { key: "popular" } }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("/category/doujinshi/popular/?page=1"),
-  `Expected /category/doujinshi/popular/?page=1, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "manga" }, 2);
-assert.ok(
-  imLastRequestedUrl.includes("/category/manga/?page=2"),
-  `Expected /category/manga/?page=2, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "manga", sort: { key: "popular" } }, 2);
-assert.ok(
-  imLastRequestedUrl.includes("/category/manga/popular/?page=2"),
-  `Expected /category/manga/popular/?page=2, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "western", sort: { key: "popular" } }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("/category/western/popular/?page=1"),
-  `Expected /category/western/popular/?page=1, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "imageset", sort: { key: "popular" } }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("/category/imageset/popular/?page=1"),
-  `Expected /category/imageset/popular/?page=1, got ${imLastRequestedUrl}`
-);
-await imRunner.getItemList({ key: "cosplay", sort: { key: "popular" } }, 1);
-assert.ok(
-  imLastRequestedUrl.includes("/category/cosplay/popular/?page=1"),
-  `Expected /category/cosplay/popular/?page=1, got ${imLastRequestedUrl}`
-);
-console.log("PASS: Native category feed path routing (/category/{slug}/ and /category/{slug}/popular/) verified.");
-
-// 4e. Verify Client-Side Language Safety Guard (Section 3)
-// Under English preference: 5 items (Japanese raw item is dropped)
+// 4d. Verify Client-Side Language Safety Guard & All Languages mode
 const allSearchRes = await imRunner.getSearchResults({ query: "sample" }, 1);
 PagedItemListSchema.parse(allSearchRes);
 assert.equal(
@@ -2945,9 +2838,8 @@ assert.equal(
   "Japanese raw item must be dropped when English is preferred"
 );
 
-// Under All Languages preference: all 6 items pass
 await imRunner.onFormSubmitted("settings", {
-  content_languages: "all",
+  pref_language: "all",
 });
 const allLangSearchRes = await imRunner.getSearchResults({ query: "sample" }, 1);
 assert.equal(
@@ -2956,43 +2848,38 @@ assert.equal(
   "All 6 items must pass when All Languages is preferred"
 );
 assert.ok(
-  imLastRequestedUrl.includes("&en=1&jp=1&es=1&fr=1&kr=1&de=1&ru=1"),
+  imLastRequestedUrl.includes("en=1&jp=1&es=1&fr=1&kr=1&de=1&ru=1"),
   `All Languages search URL must set all language flags to 1: ${imLastRequestedUrl}`
 );
 
-// Under Japanese language preference: full language flags have jp=1 and others 0
 await imRunner.onFormSubmitted("settings", {
-  content_languages: "jp",
+  pref_language: "japanese",
 });
 await imRunner.getSearchResults({ query: "sample" }, 1);
 assert.ok(
-  imLastRequestedUrl.includes("&en=0&jp=1&es=0&fr=0&kr=0&de=0&ru=0"),
+  imLastRequestedUrl.includes("en=0&jp=1&es=0&fr=0&kr=0&de=0&ru=0"),
   `Japanese search URL must set jp=1 and all others to 0: ${imLastRequestedUrl}`
 );
-console.log("PASS: Client-side language safety guard and multi-language flag mapping verified.");
 
-// 4e. Verify Preference Submission with Modern & Legacy Keys and Title Formatting
+// Title display modes
 await imRunner.onFormSubmitted("settings", {
-  enabled_categories: { include: ["doujinshi", "western"], exclude: [] },
-  content_languages: "en",
-  title_language_preference: "japanese",
+  pref_language: "english",
+  pref_title_display: "subtitle",
 });
-
 const jpTitleSearchRes = await imRunner.getSearchResults({ query: "sample" }, 1);
 assert.equal(
   jpTitleSearchRes.items[0].title,
   "[サークルアルファ] ブルーアーカイブ夏コミ新刊",
-  "Japanese title preference must promote Japanese subtitle to primary title"
+  "Subtitle title display must promote Japanese subtitle to primary title"
 );
 
-// Reset to English title preference using legacy alias keys to verify backward compatibility
 await imRunner.onFormSubmitted("settings", {
-  imhentai_pref_categories: { include: ["doujinshi", "manga"], exclude: [] },
-  imhentai_pref_language: "en",
-  imhentai_pref_title_preference: "english",
+  pref_language: "english",
+  pref_hidden_tags: "",
+  pref_excluded_categories: { include: [], exclude: [] },
+  pref_title_display: "full",
 });
-console.log("PASS: Preference key synchronization with modern and legacy keys verified.");
-console.log("PASS: IMHentai getPreferenceMenu(), query flag mapping, O(1) Set blacklist, and title formatting verified.");
+console.log("PASS: IMHentai preferences, native routing, and title formatting verified.");
 
 // 5. Verify IMHentai Gallery Detail Parsing, Deep Linking, and Zero-Latency 1-Pass Chapter/Page Resolution
 assert.equal(
@@ -3042,22 +2929,20 @@ assert.ok(
 );
 
 const groupSection = imContent.properties.find((p) => p.id === "group");
-assert.ok(groupSection, "Must have Circle / Group property section");
-assert.equal(groupSection.title, "Circle");
-assert.equal(groupSection.tags[0].namespace, "Circle");
+assert.ok(groupSection, "Must have Groups property section");
+assert.equal(groupSection.title, "Groups");
 
 const parodySection = imContent.properties.find((p) => p.id === "parody");
-assert.ok(parodySection, "Must have Parody property section");
-assert.equal(parodySection.title, "Parody");
-assert.equal(parodySection.tags[0].namespace, "Parody");
+assert.ok(parodySection, "Must have Parodies property section");
+assert.equal(parodySection.title, "Parodies");
 
-// Verify Collections: Related Works carousel
+// Verify Collections: Related Galleries carousel
 assert.ok(
   Array.isArray(imContent.collections) && imContent.collections.length > 0,
-  "imContent.collections must contain Related Works"
+  "imContent.collections must contain Related Galleries"
 );
 assert.equal(imContent.collections[0].id, "related");
-assert.equal(imContent.collections[0].title, "Related Works");
+assert.equal(imContent.collections[0].title, "Related Galleries");
 assert.ok(
   imContent.collections[0].items.length > 0,
   "Related Works collection must have at least 1 item"
@@ -3168,12 +3053,7 @@ assert.equal(
 );
 
 assert.ok(imManifest, "org.imhentai manifest entry must exist in dist/sources.json");
-assert.ok(
-  imManifest.version === 1.6 ||
-    imManifest.version === 1.7 ||
-    imManifest.version === 1.9,
-  "imManifest.version must be 1.6, 1.7, or 1.9"
-);
+assert.equal(imManifest.version, 2.0, "imManifest.version must be 2.0");
 assert.equal(imManifest.thumbnail, "imhentai.png");
 assert.equal(imManifest.variantId, "org.imhentai");
 assert.equal(imManifest.minSupportedAppVersion, undefined);

@@ -21,6 +21,7 @@ import {
   type SourceInfo,
   type UIForm,
 } from "@suwatte/toolchain";
+import { buildRouteUrl, resolveServerFromGalleryId } from "./api.js";
 import {
   BASE_URL,
   BROWSE_FEED_KEYS,
@@ -49,10 +50,11 @@ import {
   buildChapterPagesFromMeta,
   extractPageResolutionMeta,
   filterAndMapGalleryCards,
-  mapCardsToItems,
+  isCardVisible,
   parseChapterPagesFromHtml,
   parseGalleryCards,
   parseGalleryDetail,
+  parseRelatedGalleryCards,
 } from "./scraper.js";
 import type {
   ChapterProvider,
@@ -64,19 +66,24 @@ import type {
   Searchable,
 } from "./types.js";
 
-const POPULAR_TODAY_DESTINATION = ItemListDestination(
-  { key: BROWSE_FEED_KEYS.POPULAR_DAILY },
-  "Popular Today"
-);
-
-const POPULAR_THIS_WEEK_DESTINATION = ItemListDestination(
-  { key: BROWSE_FEED_KEYS.POPULAR_WEEKLY },
-  "Popular This Week"
-);
-
-const LATEST_RELEASES_DESTINATION = ItemListDestination(
+const LATEST_DESTINATION = ItemListDestination(
   { key: BROWSE_FEED_KEYS.LATEST },
-  "Latest Releases"
+  "Latest"
+);
+
+const POPULAR_DESTINATION = ItemListDestination(
+  { key: BROWSE_FEED_KEYS.POPULAR },
+  "Popular"
+);
+
+const TOP_RATED_DESTINATION = ItemListDestination(
+  { key: BROWSE_FEED_KEYS.TOP_RATED },
+  "Top Rated"
+);
+
+const DOWNLOADED_DESTINATION = ItemListDestination(
+  { key: BROWSE_FEED_KEYS.DOWNLOADED },
+  "Most Downloaded"
 );
 
 export const STATIC_CUSTOM_FEEDS: SourceFeed[] = [
@@ -88,65 +95,38 @@ export const STATIC_CUSTOM_FEEDS: SourceFeed[] = [
     },
   },
   {
-    id: BROWSE_FEED_KEYS.POPULAR_DAILY,
-    title: "Popular (Daily)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.POPULAR_DAILY,
-      },
-    },
-  },
-  {
-    id: BROWSE_FEED_KEYS.POPULAR_WEEKLY,
-    title: "Popular (Weekly)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.POPULAR_WEEKLY,
-      },
-    },
-  },
-  {
-    id: BROWSE_FEED_KEYS.POPULAR_MONTHLY,
-    title: "Popular (Monthly)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.POPULAR_MONTHLY,
-      },
-    },
-  },
-  {
-    id: BROWSE_FEED_KEYS.TOP_RATED_DAILY,
-    title: "Top Rated (Daily)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.TOP_RATED_DAILY,
-      },
-    },
-  },
-  {
-    id: BROWSE_FEED_KEYS.TOP_RATED_WEEKLY,
-    title: "Top Rated (Weekly)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.TOP_RATED_WEEKLY,
-      },
-    },
-  },
-  {
-    id: BROWSE_FEED_KEYS.TOP_RATED_MONTHLY,
-    title: "Top Rated (Monthly)",
-    content: {
-      list: {
-        key: BROWSE_FEED_KEYS.TOP_RATED_MONTHLY,
-      },
-    },
-  },
-  {
     id: BROWSE_FEED_KEYS.LATEST,
-    title: "Latest Releases",
+    title: "Latest",
     content: {
       list: {
         key: BROWSE_FEED_KEYS.LATEST,
+      },
+    },
+  },
+  {
+    id: BROWSE_FEED_KEYS.POPULAR,
+    title: "Popular",
+    content: {
+      list: {
+        key: BROWSE_FEED_KEYS.POPULAR,
+      },
+    },
+  },
+  {
+    id: BROWSE_FEED_KEYS.TOP_RATED,
+    title: "Top Rated",
+    content: {
+      list: {
+        key: BROWSE_FEED_KEYS.TOP_RATED,
+      },
+    },
+  },
+  {
+    id: BROWSE_FEED_KEYS.DOWNLOADED,
+    title: "Most Downloaded",
+    content: {
+      list: {
+        key: BROWSE_FEED_KEYS.DOWNLOADED,
       },
     },
   },
@@ -174,18 +154,27 @@ export default class Target
   };
 
   static readonly buildChapterPagesFromMeta = buildChapterPagesFromMeta;
+  static readonly buildRouteUrl = buildRouteUrl;
   static readonly extractPageResolutionMeta = extractPageResolutionMeta;
+  static readonly filterAndMapGalleryCards = filterAndMapGalleryCards;
+  static readonly isCardVisible = isCardVisible;
   static readonly parseGalleryCards = parseGalleryCards;
   static readonly parseGalleryDetail = parseGalleryDetail;
-  static readonly filterAndMapGalleryCards = filterAndMapGalleryCards;
+  static readonly parseRelatedGalleryCards = parseRelatedGalleryCards;
+  static readonly resolveServerFromGalleryId = resolveServerFromGalleryId;
 
   public readonly info: SourceInfo = Target.info;
   public readonly scraper: ImHentaiScraperClient;
   public readonly buildChapterPagesFromMeta = buildChapterPagesFromMeta;
+  public readonly buildRouteUrl = buildRouteUrl;
   public readonly extractPageResolutionMeta = extractPageResolutionMeta;
+  public readonly filterAndMapGalleryCards = filterAndMapGalleryCards;
+  public readonly isCardVisible = isCardVisible;
   public readonly parseGalleryCards = parseGalleryCards;
   public readonly parseGalleryDetail = parseGalleryDetail;
-  public readonly filterAndMapGalleryCards = filterAndMapGalleryCards;
+  public readonly parseRelatedGalleryCards = parseRelatedGalleryCards;
+  public readonly resolveServerFromGalleryId = resolveServerFromGalleryId;
+
   private cachedHomeSections: {
     timestamp: number;
     data: ItemPageResponse;
@@ -207,7 +196,7 @@ export default class Target
   }
 
   // =========================================================================
-  // HomeProvider (Discover Dashboard with 3 Horizontal Carousels)
+  // HomeProvider (4 Concurrent Native Shelves)
   // =========================================================================
 
   async getHomePage(): Promise<HomePage> {
@@ -237,39 +226,65 @@ export default class Target
 
     const prefs = await getUserPreferences();
 
-    // Concurrent parallel execution of the 3 distinct carousels
-    const [popularTodayRes, popularWeeklyRes, latestRes] = await Promise.all([
-      this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.POPULAR_DAILY, 1, prefs),
-      this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.POPULAR_WEEKLY, 1, prefs),
-      this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.LATEST, 1, prefs),
-    ]);
+    const [latestRes, popularRes, topRatedRes, downloadedRes] =
+      await Promise.all([
+        this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.LATEST, 1, prefs),
+        this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.POPULAR, 1, prefs),
+        this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.TOP_RATED, 1, prefs),
+        this.scraper.fetchFeedItems(BROWSE_FEED_KEYS.DOWNLOADED, 1, prefs),
+      ]);
 
-    const sections: ItemPageSection[] = [
+    const candidateSections: ItemPageSection[] = [
       {
-        id: HOME_SECTION_KEYS.POPULAR_TODAY,
-        title: "Popular Today",
-        subtitle: "Trending releases from the past 24 hours resolved on IMHentai",
-        style: PageSectionStyle.DEFAULT,
-        items: popularTodayRes.items,
-        destination: POPULAR_TODAY_DESTINATION,
-      },
-      {
-        id: HOME_SECTION_KEYS.POPULAR_THIS_WEEK,
-        title: "Popular This Week",
-        subtitle: "Weekly trending highlights resolved on IMHentai",
-        style: PageSectionStyle.DEFAULT,
-        items: popularWeeklyRes.items,
-        destination: POPULAR_THIS_WEEK_DESTINATION,
-      },
-      {
-        id: HOME_SECTION_KEYS.LATEST_RELEASES,
-        title: "Latest Releases",
-        subtitle: "Fresh chronological drops on IMHentai",
+        id: HOME_SECTION_KEYS.LATEST,
+        title: "Latest",
+        subtitle: "Fresh releases on IMHentai",
         style: PageSectionStyle.DEFAULT,
         items: latestRes.items,
-        destination: LATEST_RELEASES_DESTINATION,
+        destination: LATEST_DESTINATION,
+      },
+      {
+        id: HOME_SECTION_KEYS.POPULAR,
+        title: "Popular",
+        subtitle: "Most viewed galleries on IMHentai",
+        style: PageSectionStyle.DEFAULT,
+        items: popularRes.items,
+        destination: POPULAR_DESTINATION,
+      },
+      {
+        id: HOME_SECTION_KEYS.TOP_RATED,
+        title: "Top Rated",
+        subtitle: "Highest rated galleries on IMHentai",
+        style: PageSectionStyle.DEFAULT,
+        items: topRatedRes.items,
+        destination: TOP_RATED_DESTINATION,
+      },
+      {
+        id: HOME_SECTION_KEYS.DOWNLOADED,
+        title: "Most Downloaded",
+        subtitle: "Most downloaded galleries on IMHentai",
+        style: PageSectionStyle.DEFAULT,
+        items: downloadedRes.items,
+        destination: DOWNLOADED_DESTINATION,
       },
     ];
+
+    const nonEmptySections = candidateSections.filter(
+      (s) => Array.isArray(s.items) && s.items.length > 0
+    );
+
+    const sections: ItemPageSection[] =
+      nonEmptySections.length > 0
+        ? nonEmptySections
+        : [
+            {
+              id: HOME_SECTION_KEYS.LATEST,
+              title: "Latest",
+              subtitle: "Fresh releases on IMHentai",
+              style: PageSectionStyle.DEFAULT,
+              destination: LATEST_DESTINATION,
+            },
+          ];
 
     const response: ItemPageResponse = {
       sections,
@@ -284,29 +299,12 @@ export default class Target
     _pageKey: string
   ): Promise<Item[]> {
     const prefs = await getUserPreferences();
-    let feedKey: string = sectionKey;
-    if (
-      sectionKey === HOME_SECTION_KEYS.POPULAR_TODAY ||
-      sectionKey === HOME_SECTION_KEYS.SPOTLIGHT ||
-      sectionKey === HOME_SECTION_KEYS.TRENDING_NOW
-    ) {
-      feedKey = BROWSE_FEED_KEYS.POPULAR_DAILY;
-    } else if (sectionKey === HOME_SECTION_KEYS.POPULAR_THIS_WEEK) {
-      feedKey = BROWSE_FEED_KEYS.POPULAR_WEEKLY;
-    } else if (
-      sectionKey === HOME_SECTION_KEYS.LATEST_RELEASES ||
-      sectionKey === HOME_SECTION_KEYS.FRESH_RELEASES
-    ) {
-      feedKey = BROWSE_FEED_KEYS.LATEST;
-    } else if (sectionKey === HOME_SECTION_KEYS.TOP_RATED) {
-      feedKey = BROWSE_FEED_KEYS.TOP_RATED_WEEKLY;
-    }
-    const res = await this.scraper.fetchFeedItems(feedKey, 1, prefs);
+    const res = await this.scraper.fetchFeedItems(sectionKey, 1, prefs);
     return res.items;
   }
 
   // =========================================================================
-  // DirectoryHandler (8 Custom Browse Category Feeds)
+  // DirectoryHandler (5 Native Feeds)
   // =========================================================================
 
   async getCustomFeeds(): Promise<SourceFeed[]> {
@@ -319,16 +317,8 @@ export default class Target
   ): Promise<PagedItemList> {
     const key = request.key ?? BROWSE_FEED_KEYS.LATEST;
     const sortBy = request.sort?.key;
-    const sortAscending = request.sort?.ascending;
-
     const prefs = await getUserPreferences();
-    return this.scraper.fetchFeedItems(
-      key,
-      page,
-      prefs,
-      sortBy,
-      sortAscending
-    );
+    return this.scraper.fetchFeedItems(key, page, prefs, sortBy);
   }
 
   // =========================================================================
@@ -403,16 +393,18 @@ export default class Target
 
   async onFormSubmitted(_id: string, data: PopulatedForm): Promise<void> {
     await updateUserPreferences(data);
+    this.cachedHomeSections = null;
   }
 }
 
 Target.info.version = SOURCE_VERSION;
 
+export { buildRouteUrl, resolveServerFromGalleryId } from "./api.js";
 export {
   buildChapterPagesFromMeta,
   extractPageResolutionMeta,
   filterAndMapGalleryCards,
-  mapCardsToItems,
+  isCardVisible,
   parseChapterPagesFromHtml,
   parseGalleryCards,
   parseGalleryDetail,
