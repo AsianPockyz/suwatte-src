@@ -40,7 +40,6 @@ import {
   UPLOADS_ENDPOINT_BASE,
 } from "./constants.js";
 import {
-  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   normalizeFormatToken,
@@ -63,7 +62,6 @@ import type {
 const DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
 const DETAIL_CACHE_TTL_MS = 10_000;
 const DETAIL_CACHE_MAX_ENTRIES = 10;
-const PAGE_CACHE_MAX_ENTRIES = 32;
 
 const filterContextCacheStandard = new WeakMap<
   MangaDotUserPreferences,
@@ -637,17 +635,11 @@ export class MangaDotApiClient {
     { value: SeriesDetailsResult; expiresAt: number }
   >();
 
-  private readonly chapterPageCache = new Map<
-    string,
-    { pages: ChapterPage[]; expiresAt: number }
-  >();
-
   private readonly unsubscribeInvalidation: () => void;
 
   constructor() {
     this.unsubscribeInvalidation = registerPreferencesInvalidationListener(
       () => {
-        this.chapterPageCache.clear();
         this.detailCache.clear();
       }
     );
@@ -1293,30 +1285,15 @@ export class MangaDotApiClient {
   }
 
   /**
-   * Fetches ordered HTTPS chapter page URLs with bounded in-memory TTL caching.
+   * Fetches ordered HTTPS chapter page URLs fresh from MangaDotNet.
    */
   async fetchChapterPages(
-    contentId: string,
+    _contentId: string,
     chapterId: string
   ): Promise<ChapterPage[]> {
-    const cleanContentId = (contentId ?? "").trim();
     const cleanChapterId = (chapterId ?? "").trim();
     if (!cleanChapterId) {
       throw new Error("Empty chapter identifier");
-    }
-
-    const cacheDurationMs = await getChapterCacheBufferDurationMs();
-    const cacheKey = `${cleanContentId}:${cleanChapterId}`;
-    const now = Date.now();
-
-    if (cacheDurationMs > 0) {
-      const cached = this.chapterPageCache.get(cacheKey);
-      if (cached && cached.expiresAt > now) {
-        return cached.pages.map((p) => ({ ...p }));
-      }
-      if (cached) {
-        this.chapterPageCache.delete(cacheKey);
-      }
     }
 
     const parsed = parseChapterId(cleanChapterId);
@@ -1357,19 +1334,6 @@ export class MangaDotApiClient {
       if (resolved) {
         pages.push({ url: resolved });
       }
-    }
-
-    if (cacheDurationMs > 0 && pages.length > 0) {
-      if (this.chapterPageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
-        const oldestKey = this.chapterPageCache.keys().next().value;
-        if (oldestKey !== undefined) {
-          this.chapterPageCache.delete(oldestKey);
-        }
-      }
-      this.chapterPageCache.set(cacheKey, {
-        pages: pages.map((p) => ({ ...p })),
-        expiresAt: now + cacheDurationMs,
-      });
     }
 
     return pages;

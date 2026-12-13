@@ -1,11 +1,8 @@
-import type {
-  ChapterCacheBufferOption,
-  ConnectionBrowsingMode,
-} from "./types.js";
+import type { ConnectionBrowsingMode } from "./types.js";
 
 export const SOURCE_ID = "org.mangadot";
 export const SOURCE_NAME = "MangaDotNet";
-export const SOURCE_VERSION = 1.0;
+export const SOURCE_VERSION = 1.1;
 
 export const BASE_URL = "https://mangadot.net";
 export const API_BASE = "https://mangadot.net/api";
@@ -39,22 +36,6 @@ export const CONNECTION_BROWSING_MODE_OPTIONS = [
   { id: "standard_native", title: "Standard / Native" },
   { id: "strict_browser", title: "Strict Browser" },
 ] as const;
-
-export const DEFAULT_CHAPTER_CACHE_BUFFER: ChapterCacheBufferOption = "5m";
-
-export const CHAPTER_CACHE_BUFFER_OPTIONS = [
-  { id: "off", title: "Off (Always Fetch Fresh)" },
-  { id: "5m", title: "5 Minutes Buffer (Recommended)" },
-  { id: "15m", title: "15 Minutes Buffer" },
-] as const;
-
-export const CHAPTER_CACHE_BUFFER_DURATION_MS: Readonly<
-  Record<ChapterCacheBufferOption, number>
-> = Object.freeze({
-  off: 0,
-  "5m": 5 * 60 * 1000,
-  "15m": 15 * 60 * 1000,
-});
 
 export const MOBILE_SAFARI_IMAGE_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
@@ -121,21 +102,6 @@ export function normalizeConnectionBrowsingMode(
   return DEFAULT_CONNECTION_BROWSING_MODE;
 }
 
-export function normalizeChapterCacheBuffer(
-  raw: unknown
-): ChapterCacheBufferOption {
-  if (raw === "off" || raw === "5m" || raw === "15m") {
-    return raw;
-  }
-  return DEFAULT_CHAPTER_CACHE_BUFFER;
-}
-
-export function getChapterCacheBufferMs(
-  option?: ChapterCacheBufferOption | string | null
-): number {
-  return CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
-}
-
 export function getImageHeadersForMode(
   mode?: ConnectionBrowsingMode | string | null
 ): Record<string, string> {
@@ -169,7 +135,6 @@ export const STANDARD_HEADERS: Readonly<Record<string, string>> =
 
 export const PREF_KEYS = {
   CONNECTION_BROWSING_MODE: "connection_browsing_mode",
-  CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
   DEDUPLICATE_CHAPTERS: "mangadot_pref_deduplicate_chapters",
   SCANLATOR_WHITELIST: "mangadot_pref_scanlator_whitelist",
   CONTENT_RATINGS: "mangadot_pref_content_ratings",

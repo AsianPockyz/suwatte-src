@@ -10,35 +10,28 @@ import {
 } from "@suwatte/toolchain";
 import {
   ALL_CONTENT_RATINGS,
-  CHAPTER_CACHE_BUFFER_OPTIONS,
   CONNECTION_BROWSING_MODE_OPTIONS,
   CONTENT_RATING_OPTIONS,
   DEFAULT_ALLOWED_CONTENT_RATINGS,
-  DEFAULT_CHAPTER_CACHE_BUFFER,
   DEFAULT_CONNECTION_BROWSING_MODE,
   DEFAULT_ENABLED_FORMATS,
   FORMAT_PREFERENCE_OPTIONS,
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   MANGADOT_GENRES,
   MANGADOT_TAGS,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
   NSFW_RATINGS_SET,
   PREF_KEYS,
 } from "./constants.js";
 import type {
-  ChapterCacheBufferOption,
   ConnectionBrowsingMode,
   MangaDotUserPreferences,
 } from "./types.js";
 
 export {
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
 };
 
@@ -54,13 +47,6 @@ const UI_CONNECTION_BROWSING_MODE_OPTIONS =
     id: opt.id,
     title: opt.title,
   }));
-
-const UI_CHAPTER_CACHE_BUFFER_OPTIONS = CHAPTER_CACHE_BUFFER_OPTIONS.map(
-  (opt) => ({
-    id: opt.id,
-    title: opt.title,
-  })
-);
 
 const UI_CONTENT_RATING_OPTIONS = CONTENT_RATING_OPTIONS.map((opt) => ({
   id: opt.id,
@@ -85,7 +71,6 @@ const UI_FORMAT_PREFERENCE_OPTIONS = FORMAT_PREFERENCE_OPTIONS.map((opt) => ({
 function createDefaultPreferences(): MangaDotUserPreferences {
   return {
     connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
-    chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
     deduplicateChapters: true,
     scanlatorWhitelist: [],
     contentRatings: [...DEFAULT_ALLOWED_CONTENT_RATINGS],
@@ -315,7 +300,6 @@ async function hydratePreferencesFromStore(
   try {
     const [
       storedBrowsingMode,
-      storedChapterCacheBuffer,
       storedDedup,
       storedWhitelist,
       storedRatings,
@@ -325,7 +309,6 @@ async function hydratePreferencesFromStore(
       storedEnabledFormats,
     ] = await Promise.all([
       ObjectStore.string(PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
-      ObjectStore.string(PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
       ObjectStore.get(PREF_KEYS.DEDUPLICATE_CHAPTERS).catch(() => null),
       ObjectStore.get(PREF_KEYS.SCANLATOR_WHITELIST).catch(() => null),
       ObjectStore.get(PREF_KEYS.CONTENT_RATINGS).catch(() => null),
@@ -343,12 +326,6 @@ async function hydratePreferencesFromStore(
       storedBrowsingMode !== null && storedBrowsingMode !== undefined
         ? normalizeConnectionBrowsingMode(storedBrowsingMode)
         : defaults.connectionBrowsingMode;
-
-    const chapterCacheBuffer: ChapterCacheBufferOption =
-      storedChapterCacheBuffer !== null &&
-      storedChapterCacheBuffer !== undefined
-        ? normalizeChapterCacheBuffer(storedChapterCacheBuffer)
-        : defaults.chapterCacheBuffer;
 
     let deduplicateChapters = defaults.deduplicateChapters;
     if (typeof storedDedup === "boolean") {
@@ -397,7 +374,6 @@ async function hydratePreferencesFromStore(
 
     memoryPreferences = {
       connectionBrowsingMode,
-      chapterCacheBuffer,
       deduplicateChapters,
       scanlatorWhitelist,
       contentRatings,
@@ -458,15 +434,6 @@ export function getCachedConnectionBrowsingMode(): ConnectionBrowsingMode {
   );
 }
 
-export async function getChapterCacheBuffer(): Promise<ChapterCacheBufferOption> {
-  return (await getUserPreferences()).chapterCacheBuffer;
-}
-
-export async function getChapterCacheBufferDurationMs(): Promise<number> {
-  const option = await getChapterCacheBuffer();
-  return getChapterCacheBufferMs(option);
-}
-
 export async function getShowNsfwPreference(): Promise<boolean> {
   return (await getUserPreferences()).showNsfw;
 }
@@ -489,30 +456,13 @@ export async function buildSettingsForm(): Promise<UIForm> {
     defaultValue: DEFAULT_CONNECTION_BROWSING_MODE,
   };
 
-  const chapterCacheBufferPickerProps: UIPickerProps & {
-    description?: string;
-    type?: PreferenceType;
-  } = {
-    id: PREF_KEYS.CHAPTER_CACHE_BUFFER,
-    title: "Chapter Page Cache Buffer",
-    description:
-      "Reuses recently fetched chapter page arrays in memory to avoid duplicate requests.",
-    type: PreferenceType.SELECT,
-    options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
-    currentValue: prefs.chapterCacheBuffer,
-    defaultValue: DEFAULT_CHAPTER_CACHE_BUFFER,
-  };
-
   return {
     sections: [
       {
         header: "Reader & Connection Settings",
         footer:
-          "Controls the HTTP header fingerprint sent to MangaDotNet and configures in-memory chapter page buffering.",
-        views: [
-          UIPicker(connectionBrowsingModePickerProps),
-          UIPicker(chapterCacheBufferPickerProps),
-        ],
+          "Controls the HTTP header fingerprint sent to MangaDotNet and its image CDN.",
+        views: [UIPicker(connectionBrowsingModePickerProps)],
       },
       {
         header: "Chapter & Scanlator Management",
@@ -607,7 +557,6 @@ export async function updateUserPreferences(
 
   let {
     connectionBrowsingMode,
-    chapterCacheBuffer,
     deduplicateChapters,
     scanlatorWhitelist,
     contentRatings,
@@ -634,21 +583,6 @@ export async function updateUserPreferences(
         ObjectStore.set(
           PREF_KEYS.CONNECTION_BROWSING_MODE,
           connectionBrowsingMode
-        ).catch(() => {})
-      );
-    }
-  }
-
-  const rawChapterCacheBuffer =
-    data[PREF_KEYS.CHAPTER_CACHE_BUFFER] ??
-    data["mangadot_pref_chapter_cache_buffer"];
-  if (typeof rawChapterCacheBuffer === "string") {
-    chapterCacheBuffer = normalizeChapterCacheBuffer(rawChapterCacheBuffer);
-    if (storeAvailable) {
-      writeTasks.push(
-        ObjectStore.set(
-          PREF_KEYS.CHAPTER_CACHE_BUFFER,
-          chapterCacheBuffer
         ).catch(() => {})
       );
     }
@@ -751,7 +685,6 @@ export async function updateUserPreferences(
   // Assign a fresh immutable snapshot reference so WeakMap caches update immediately
   memoryPreferences = {
     connectionBrowsingMode,
-    chapterCacheBuffer,
     deduplicateChapters,
     scanlatorWhitelist,
     contentRatings,

@@ -55,7 +55,6 @@ import {
 } from "./filters.js";
 import {
   buildSettingsForm,
-  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   invalidatePreferencesCache,
@@ -282,10 +281,6 @@ export default class Target
   public readonly getApiHeadersForMode = getApiHeadersForMode;
   static readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
   public readonly getConnectionBrowsingMode = getConnectionBrowsingMode;
-  static readonly getChapterCacheBufferDurationMs =
-    getChapterCacheBufferDurationMs;
-  public readonly getChapterCacheBufferDurationMs =
-    getChapterCacheBufferDurationMs;
   static readonly invalidatePreferencesCache = invalidatePreferencesCache;
   public readonly invalidatePreferencesCache = invalidatePreferencesCache;
 
@@ -568,7 +563,6 @@ export {
   getPageHeadersForMode,
 } from "./constants.js";
 export {
-  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   invalidatePreferencesCache,
 } from "./preferences.js";

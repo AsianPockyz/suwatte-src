@@ -21,9 +21,9 @@ This file is the shared, authoritative operational guide for any AI coding agent
 - `src/sources/` — Active TypeScript source runners (note: `src/runners/` has been retired and does not exist):
   - `src/sources/moe.atsu/` — **Atsumaru** (manga + novel JSON API & Typesense search, connection browsing modes, optional numeric filename page sorting)
   - `src/sources/org.imhentai/` — **IMHentai** (pure native HTML scraping, single-source settings Language Selector, `/advsearch/` tag exclusions, 1-pass `g_th` + `m1`..`m11` CDN reader)
-  - `src/sources/org.mangadot/` — **MangaDotNet** (`constants.ts`, `types.ts`, `api.ts`, `filters.ts`, `preferences.ts`, `index.ts`; JSON API & Elasticsearch search, connection browsing modes, chapter cache buffer, chapter deduplication)
+  - `src/sources/org.mangadot/` — **MangaDotNet** (`constants.ts`, `types.ts`, `api.ts`, `filters.ts`, `preferences.ts`, `index.ts`; JSON API & Elasticsearch search, connection browsing modes, chapter deduplication)
   - `src/sources/org.novelfull/` — **NovelFull** (HTML scraping for text novels with chapter HTML sanitization & smart typography)
-  - `src/sources/org.weebcentral/` — **Weeb Central** (HTML scraping, connection browsing modes, chapter cache buffer)
+  - `src/sources/org.weebcentral/` — **Weeb Central** (HTML scraping, connection browsing modes)
 - `vendor/cheerio/` — Vendored, JSC-safe Cheerio implementation (`index.js`, `index.d.ts`, `package.json`), wired in `package.json` as `"cheerio": "file:vendor/cheerio"`.
 - `scripts/postbuild.cjs` — Post-build synchronization and catalog normalization script.
 - `sources/` — Tracked compiled `.stt` bundles served by GitHub Pages.
@@ -39,9 +39,9 @@ This file is the shared, authoritative operational guide for any AI coding agent
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `moe.atsu` | Atsumaru | `3.2` | `1` | `Atsu.png` | `node test-jsc.mjs` |
 | `org.imhentai` | IMHentai | `2` (`2.0`) | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
-| `org.mangadot` | MangaDotNet | `1` (`1.0`) | `0` | `mangadot.png` | `node test-jsc.mjs` |
+| `org.mangadot` | MangaDotNet | `1.1` | `0` | `mangadot.png` | `node test-jsc.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
-| `org.weebcentral` | Weeb Central | `1.1` | `0` | `weebcentral.png` | `node test-jsc.mjs` |
+| `org.weebcentral` | Weeb Central | `1.2` | `0` | `weebcentral.png` | `node test-jsc.mjs` |
 
 ### IMHentai (`org.imhentai`) Notes & Architecture (v2.0)
 
@@ -62,7 +62,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 - **Parsing & Runtime Quirks:**
   - `authors`/`artists` may arrive as JSON-encoded string arrays; `date_added` uses PostgreSQL timestamps that must be normalized to ISO-8601 for JSC `Date` parsing.
   - Catalog/filter breadth is lighter than Atsumaru (comic origins `JP`/`KR`/`CN`/`EN`, no novel text chapters) and can hit rate-limit/background update contention if polled aggressively.
-- **Build & Test Wiring:** `scripts/postbuild.cjs` syncs `assets/mangadot.png` and normalizes `org.mangadot` (`1.0`, `en`), and `test-jsc.mjs` validates the compiled `org.mangadot.stt` bundle and manifest entry.
+- **Build & Test Wiring:** `scripts/postbuild.cjs` syncs `assets/mangadot.png` and normalizes `org.mangadot` (`1.1`, `en`), and `test-jsc.mjs` validates the compiled `org.mangadot.stt` bundle and manifest entry.
 
 ### Two-Stage Build & GitHub Pages Delivery
 

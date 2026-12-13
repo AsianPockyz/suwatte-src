@@ -3061,7 +3061,7 @@ assert.equal(imManifest.minSupportedAppVersion, undefined);
 const wcManifest = sourcesCatalog.sources.find((s) => s.id === "org.weebcentral");
 assert.ok(wcManifest, "org.weebcentral manifest entry must exist in dist/sources.json");
 assert.equal(wcManifest.name, "Weeb Central");
-assert.equal(wcManifest.version, 1.1);
+assert.equal(wcManifest.version, 1.2);
 assert.equal(wcManifest.thumbnail, "weebcentral.png");
 assert.equal(wcManifest.variantId, "org.weebcentral");
 assert.equal(wcManifest.environment, "jsc");
@@ -3070,7 +3070,7 @@ assert.equal(wcManifest.minSupportedAppVersion, undefined);
 const mdManifest = sourcesCatalog.sources.find((s) => s.id === "org.mangadot");
 assert.ok(mdManifest, "org.mangadot manifest entry must exist in dist/sources.json");
 assert.equal(mdManifest.name, "MangaDotNet");
-assert.equal(mdManifest.version, 1.0);
+assert.equal(mdManifest.version, 1.1);
 assert.equal(mdManifest.website, "https://mangadot.net");
 assert.equal(mdManifest.rating, 0);
 assert.equal(mdManifest.thumbnail, "mangadot.png");
@@ -3080,9 +3080,9 @@ assert.equal(mdManifest.minSupportedAppVersion, undefined);
 console.log("PASS: dist/sources.json contains valid manifest entries for moe.atsu, org.imhentai, org.novelfull, org.weebcentral, and org.mangadot.");
 
 // =========================================================================
-// 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.1)
+// 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.2)
 // =========================================================================
-console.log("\n=== Isolated JavaScriptCore Sandbox Test: WeebCentral (Version 1.1) ===");
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: WeebCentral (Version 1.2) ===");
 
 const wcSttPath = path.resolve("./dist/sources/org.weebcentral.stt");
 assert.ok(fs.existsSync(wcSttPath), `Bundle file not found at ${wcSttPath}`);
@@ -3096,6 +3096,7 @@ let wcObjectStoreQueryCount = 0;
 let wcLastRequestedUrl = "";
 let wcLastRequestHeaders = null;
 let wcChapterImagesFetchCount = 0;
+let wcUseFreshChapterImages = false;
 let wcFailLatestOnce = false;
 const wcRecordedUrls = [];
 
@@ -3266,6 +3267,13 @@ const wcSampleChapterImagesHtml = `
 </section>
 `;
 
+const wcSampleChapterImagesFreshHtml = `
+<section>
+  <img src="https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001-fresh.png" />
+  <img src="https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-002-fresh.png" />
+</section>
+`;
+
 class MockWcNetworkClient {
   constructor(builder) {
     this.builder = builder;
@@ -3288,7 +3296,9 @@ class MockWcNetworkClient {
       return {
         status: 200,
         headers: { "content-type": "text/html" },
-        data: wcSampleChapterImagesHtml,
+        data: wcUseFreshChapterImages
+          ? wcSampleChapterImagesFreshHtml
+          : wcSampleChapterImagesHtml,
       };
     }
     if (url.includes("/full-chapter-list")) {
@@ -3429,14 +3439,14 @@ const wcMeta = WcSourcePackage.SourceMetadata;
 SourceInfoSchema.parse(wcMeta);
 assert.equal(wcMeta.id, "org.weebcentral");
 assert.equal(wcMeta.name, "Weeb Central");
-assert.equal(wcMeta.version, 1.1);
+assert.equal(wcMeta.version, 1.2);
 assert.equal(wcMeta.website, "https://weebcentral.com");
 assert.equal(wcMeta.rating, 0);
 assert.equal(wcMeta.minSupportedAppVersion, undefined);
 
 const wcRunner = WcSourcePackage.bootstrap();
 assert.ok(wcRunner, "WeebCentral bootstrap() must return a runner");
-assert.equal(wcRunner.info.version, 1.1);
+assert.equal(wcRunner.info.version, 1.2);
 assert.equal(
   wcRunner.getChapterText,
   undefined,
@@ -3457,6 +3467,42 @@ const wcSettings = await wcRunner.getSettingsPage();
 UIFormSchema.parse(wcSettings);
 const wcPrefMenu = await wcRunner.getPreferenceMenu();
 UIFormSchema.parse(wcPrefMenu);
+
+const wcSettingsViewIds = (wcSettings?.sections ?? []).flatMap((s) =>
+  (s?.views ?? []).map((v) => v?.id)
+);
+const wcPrefMenuViewIds = (wcPrefMenu?.sections ?? []).flatMap((s) =>
+  (s?.views ?? []).map((v) => v?.id)
+);
+assert.ok(
+  !wcSettingsViewIds.includes("chapter_cache_buffer"),
+  "getSettingsPage() must not expose chapter_cache_buffer"
+);
+assert.ok(
+  !wcPrefMenuViewIds.includes("chapter_cache_buffer"),
+  "getPreferenceMenu() must not expose chapter_cache_buffer"
+);
+assert.equal(wcRunner.getChapterCacheBufferDurationMs, undefined);
+assert.equal(WcSourcePackage.getChapterCacheBufferDurationMs, undefined);
+assert.equal(wcRunner.api?.clearChapterPageCache, undefined);
+assert.equal(wcRunner.api?.pageCache, undefined);
+assert.equal(wcRunner.api?.chapterPageCache, undefined);
+assert.ok(
+  !wcBundleCode.includes("chapter_cache_buffer"),
+  "Compiled org.weebcentral.stt bundle must not contain chapter_cache_buffer"
+);
+assert.ok(
+  !wcBundleCode.includes("pageCache"),
+  "Compiled org.weebcentral.stt bundle must not contain pageCache"
+);
+assert.ok(
+  !wcBundleCode.includes("chapterPageCache"),
+  "Compiled org.weebcentral.stt bundle must not contain chapterPageCache"
+);
+assert.ok(
+  !wcBundleCode.includes("clearChapterPageCache"),
+  "Compiled org.weebcentral.stt bundle must not contain clearChapterPageCache"
+);
 
 const imgReqDefault = await wcRunner.willRequestImage(
   "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
@@ -3611,7 +3657,7 @@ assert.ok(wcLastRequestedUrl.includes("excluded_tag=Horror"));
 assert.equal(wcSearchFiltered.items.length, 1);
 assert.equal(wcSearchFiltered.items[0].title, "Sakamoto Days");
 
-// Deep linking, Content, Chapters & Chapter Cache Buffer
+// Deep linking, Content, Chapters & Fresh Chapter Page Fetches (No Cache Buffer)
 assert.equal(
   wcRunner.canResolveUrl("https://weebcentral.com/series/01J76XY9000000000000000001/Sakamoto-Days"),
   true
@@ -3642,8 +3688,9 @@ assert.equal(wcChapters[0].volume, 20);
 assert.equal(wcChapters[1].number, 189.5);
 assert.equal(wcChapters[2].date, undefined);
 
-// Chapter page cache buffer test (5m default -> 2nd call hits cache)
+// Fresh chapter page fetch test (always fetches fresh, no pageCache)
 wcChapterImagesFetchCount = 0;
+wcUseFreshChapterImages = false;
 const wcPages1 = await wcRunner.getChapterPages(
   "01J76XY9000000000000000001",
   "01J76CH0000000000000000190"
@@ -3663,32 +3710,69 @@ assert.equal(
   "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-003.png"
 );
 
-// Mutate returned page to verify cache returns defensive clones
+// Mutate returned page and flip upstream fixture to verify immediate repeat fetch queries fresh data
 wcPages1[0].url = "https://mutated.invalid/test.png";
+wcUseFreshChapterImages = true;
 const wcPages2 = await wcRunner.getChapterPages(
   "01J76XY9000000000000000001",
   "01J76CH0000000000000000190"
 );
-assert.equal(wcChapterImagesFetchCount, 1, "5m cache buffer must avoid duplicate network fetch");
+assert.equal(
+  wcChapterImagesFetchCount,
+  2,
+  "Repeated getChapterPages() calls must always perform a fresh network fetch"
+);
+assert.equal(wcPages2.length, 2);
 assert.equal(
   wcPages2[0].url,
-  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001-fresh.png"
 );
+assert.equal(
+  wcPages2[1].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-002-fresh.png"
+);
+wcUseFreshChapterImages = false;
 
-// invalidatePreferencesCache() clears chapter page cache
-wcRunner.invalidatePreferencesCache();
+// Legacy chapter_cache_buffer submission must be ignored and not enable caching
+await wcRunner.onFormSubmitted("settings", { chapter_cache_buffer: "15m" });
+assert.equal(wcMemoryStore.has("chapter_cache_buffer"), false);
 const wcPages3 = await wcRunner.getChapterPages(
   "01J76XY9000000000000000001",
   "01J76CH0000000000000000190"
 );
-assert.equal(wcChapterImagesFetchCount, 2, "invalidatePreferencesCache() must clear chapter page buffer");
+const wcPages4 = await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+assert.equal(wcChapterImagesFetchCount, 4);
 assert.equal(wcPages3.length, 3);
+assert.equal(wcPages4.length, 3);
+assert.equal(
+  wcPages3[0].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
+assert.equal(
+  wcPages4[0].url,
+  "https://scans-hot.leanbox.us/manga/Sakamoto-Days/0190-001.png"
+);
 
-// Off mode bypasses cache
-await wcRunner.onFormSubmitted("settings", { chapter_cache_buffer: "off" });
-await wcRunner.getChapterPages("01J76XY9000000000000000001", "01J76CH0000000000000000190");
-await wcRunner.getChapterPages("01J76XY9000000000000000001", "01J76CH0000000000000000190");
-assert.equal(wcChapterImagesFetchCount, 4, "chapter_cache_buffer='off' must not cache pages");
+// Stale ObjectStore chapter_cache_buffer entry must not enable caching either
+wcMemoryStore.set("chapter_cache_buffer", "15m");
+wcRunner.invalidatePreferencesCache();
+await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+await wcRunner.getChapterPages(
+  "01J76XY9000000000000000001",
+  "01J76CH0000000000000000190"
+);
+assert.equal(
+  wcChapterImagesFetchCount,
+  6,
+  "Stale ObjectStore chapter_cache_buffer must not cache chapter pages"
+);
+wcMemoryStore.delete("chapter_cache_buffer");
 
 // CloudflareError propagation check
 await assert.rejects(
@@ -3709,12 +3793,12 @@ assert.equal(
   "Preferences must remain memoized across requests without re-reading ObjectStore"
 );
 
-console.log("PASS: WeebCentral (org.weebcentral v1.1) verified in isolated JSC VM.");
+console.log("PASS: WeebCentral (org.weebcentral v1.2) verified in isolated JSC VM.");
 
 // =========================================================================
-// 8. Isolated JavaScriptCore Test Suite for MangaDotNet (org.mangadot v1.0)
+// 8. Isolated JavaScriptCore Test Suite for MangaDotNet (org.mangadot v1.1)
 // =========================================================================
-console.log("\n=== Isolated JavaScriptCore Sandbox Test: MangaDotNet (Version 1.0) ===");
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: MangaDotNet (Version 1.1) ===");
 
 const mdSttPath = path.resolve("./dist/sources/org.mangadot.stt");
 assert.ok(fs.existsSync(mdSttPath), `Bundle file not found at ${mdSttPath}`);
@@ -3729,6 +3813,7 @@ let mdLastRequestedUrl = "";
 let mdLastRequestedParams = null;
 let mdLastRequestHeaders = null;
 let mdImagesFetchCount = 0;
+let mdUseFreshUserImages = false;
 let mdFailTopRatedSection = false;
 
 const mdSampleItems = [
@@ -3823,17 +3908,23 @@ class MockMdNetworkClient {
 
     if (url.includes("/api/uploads/1384214/images")) {
       mdImagesFetchCount++;
+      const images = mdUseFreshUserImages
+        ? [
+            { url: "/chapters/manga_47/user_3764/001-fresh.webp", w: 940, h: 1843 },
+            { url: "https://mangadot.net/chapters/manga_47/user_3764/002-fresh.webp", w: 940, h: 1843 },
+          ]
+        : [
+            { url: "/chapters/manga_47/user_3764/001.webp", w: 940, h: 1843 },
+            { url: "https://mangadot.net/chapters/manga_47/user_3764/002.webp", w: 940, h: 1843 },
+            { url: "javascript:alert(1)" },
+            { url: "" },
+          ];
       return {
         status: 200,
         headers: { "content-type": "application/json" },
         data: JSON.stringify({
           chapter: { id: 1384214, manga_id: 47, chapter_number: "0.00" },
-          images: [
-            { url: "/chapters/manga_47/user_3764/001.webp", w: 940, h: 1843 },
-            { url: "https://mangadot.net/chapters/manga_47/user_3764/002.webp", w: 940, h: 1843 },
-            { url: "javascript:alert(1)" },
-            { url: "" },
-          ],
+          images,
         }),
       };
     }
@@ -4056,14 +4147,14 @@ const mdMeta = MdSourcePackage.SourceMetadata;
 SourceInfoSchema.parse(mdMeta);
 assert.equal(mdMeta.id, "org.mangadot");
 assert.equal(mdMeta.name, "MangaDotNet");
-assert.equal(mdMeta.version, 1.0);
+assert.equal(mdMeta.version, 1.1);
 assert.equal(mdMeta.website, "https://mangadot.net");
 assert.equal(mdMeta.rating, 0);
 assert.equal(mdMeta.minSupportedAppVersion, undefined);
 
 const mdRunner = MdSourcePackage.bootstrap();
 assert.ok(mdRunner, "MangaDotNet bootstrap() must return a runner");
-assert.equal(mdRunner.info.version, 1.0);
+assert.equal(mdRunner.info.version, 1.1);
 assert.equal(
   mdRunner.getChapterText,
   undefined,
@@ -4084,6 +4175,37 @@ const mdSettings = await mdRunner.getSettingsPage();
 UIFormSchema.parse(mdSettings);
 const mdPrefMenu = await mdRunner.getPreferenceMenu();
 UIFormSchema.parse(mdPrefMenu);
+
+const mdSettingsViewIds = (mdSettings?.sections ?? []).flatMap((s) =>
+  (s?.views ?? []).map((v) => v?.id)
+);
+const mdPrefMenuViewIds = (mdPrefMenu?.sections ?? []).flatMap((s) =>
+  (s?.views ?? []).map((v) => v?.id)
+);
+assert.ok(
+  !mdSettingsViewIds.includes("chapter_cache_buffer"),
+  "getSettingsPage() must not expose chapter_cache_buffer"
+);
+assert.ok(
+  !mdPrefMenuViewIds.includes("chapter_cache_buffer"),
+  "getPreferenceMenu() must not expose chapter_cache_buffer"
+);
+assert.equal(mdRunner.getChapterCacheBufferDurationMs, undefined);
+assert.equal(MdSourcePackage.getChapterCacheBufferDurationMs, undefined);
+assert.equal(mdRunner.api?.chapterPageCache, undefined);
+assert.equal(mdRunner.api?.pageCache, undefined);
+assert.ok(
+  !mdBundleCode.includes("chapter_cache_buffer"),
+  "Compiled org.mangadot.stt bundle must not contain chapter_cache_buffer"
+);
+assert.ok(
+  !mdBundleCode.includes("chapterPageCache"),
+  "Compiled org.mangadot.stt bundle must not contain chapterPageCache"
+);
+assert.ok(
+  !mdBundleCode.includes("pageCache"),
+  "Compiled org.mangadot.stt bundle must not contain pageCache"
+);
 
 const mdImgReqDefault = await mdRunner.willRequestImage(
   "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
@@ -4201,7 +4323,7 @@ assert.equal(
 );
 assert.equal(mdSearchFiltered.items[0].title, "Overgeared");
 
-// Deep linking, Content, Chapters & Chapter Cache Buffer
+// Deep linking, Content, Chapters & Fresh Chapter Page Fetches (No Cache Buffer)
 assert.equal(mdRunner.canResolveUrl("https://mangadot.net/manga/47"), true);
 assert.equal(mdRunner.canResolveUrl("https://mangadot.net/series/47/overgeared"), true);
 assert.equal(mdRunner.canResolveUrl("https://en.mangadot.net/manga/47"), true);
@@ -4237,8 +4359,9 @@ assert.equal(mdChapters[1].id, "user:1384214");
 assert.equal(mdChapters[1].number, 1);
 assert.equal(mdChapters[1].volume, 1);
 
-// Chapter page cache buffer & dual source (user: vs scraper:) endpoints
+// Fresh chapter page fetches (no chapter page cache) & dual source (user: vs scraper:) endpoints
 mdImagesFetchCount = 0;
+mdUseFreshUserImages = false;
 const mdPages1 = await mdRunner.getChapterPages("47", "user:1384214");
 assert.equal(mdImagesFetchCount, 1);
 assert.equal(mdPages1.length, 2);
@@ -4251,34 +4374,46 @@ assert.equal(
   "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
 );
 
-// Mutate returned page to verify cache returns defensive clones
-mdPages1[0].url = "https://mutated.invalid/test.webp";
+// Immediate repeat fetch must query fresh data instead of replaying a cached page list
+mdUseFreshUserImages = true;
 const mdPages2 = await mdRunner.getChapterPages("47", "user:1384214");
-assert.equal(mdImagesFetchCount, 1, "5m cache buffer must avoid duplicate network fetch");
+assert.equal(
+  mdImagesFetchCount,
+  2,
+  "Repeated getChapterPages() calls must always perform a fresh network fetch"
+);
+assert.equal(mdPages2.length, 2);
 assert.equal(
   mdPages2[0].url,
+  "https://mangadot.net/chapters/manga_47/user_3764/001-fresh.webp"
+);
+assert.equal(
+  mdPages2[1].url,
+  "https://mangadot.net/chapters/manga_47/user_3764/002-fresh.webp"
+);
+mdUseFreshUserImages = false;
+
+// Legacy chapter_cache_buffer submission must be ignored and not enable caching
+await mdRunner.onFormSubmitted("settings", { chapter_cache_buffer: "15m" });
+assert.equal(mdMemoryStore.has("chapter_cache_buffer"), false);
+const mdPages3 = await mdRunner.getChapterPages("47", "user:1384214");
+assert.equal(mdImagesFetchCount, 3);
+assert.equal(
+  mdPages3[0].url,
   "https://mangadot.net/chapters/manga_47/user_3764/001.webp"
 );
 
-// Scraper chapter route
-const mdScraperPages = await mdRunner.getChapterPages("47", "scraper:777001");
-assert.equal(mdImagesFetchCount, 2);
-assert.equal(mdScraperPages.length, 2);
+// Scraper chapter route must also always fetch fresh
+const mdScraperPages1 = await mdRunner.getChapterPages("47", "scraper:777001");
+assert.equal(mdImagesFetchCount, 4);
+assert.equal(mdScraperPages1.length, 2);
 assert.equal(
-  mdScraperPages[1].url,
+  mdScraperPages1[1].url,
   "https://mangadot.net/chapters/manga_47/scraper_777001/002.webp"
 );
-
-// invalidatePreferencesCache() clears chapter page cache
-mdRunner.invalidatePreferencesCache();
-await mdRunner.getChapterPages("47", "user:1384214");
-assert.equal(mdImagesFetchCount, 3, "invalidatePreferencesCache() must clear chapter page buffer");
-
-// Off mode bypasses cache
-await mdRunner.onFormSubmitted("settings", { chapter_cache_buffer: "off" });
-await mdRunner.getChapterPages("47", "user:1384214");
-await mdRunner.getChapterPages("47", "user:1384214");
-assert.equal(mdImagesFetchCount, 5, "chapter_cache_buffer='off' must not cache pages");
+const mdScraperPages2 = await mdRunner.getChapterPages("47", "scraper:777001");
+assert.equal(mdImagesFetchCount, 5);
+assert.equal(mdScraperPages2.length, 2);
 
 // CloudflareError propagation check
 await assert.rejects(
@@ -4299,6 +4434,6 @@ assert.equal(
   "Preferences must remain memoized across requests without re-reading ObjectStore"
 );
 
-console.log("PASS: MangaDotNet (org.mangadot v1.0) verified in isolated JSC VM.");
+console.log("PASS: MangaDotNet (org.mangadot v1.1) verified in isolated JSC VM.");
 
 console.log("=== ALL ISOLATED JAVASCRIPTCORE TESTS PASSED ===");

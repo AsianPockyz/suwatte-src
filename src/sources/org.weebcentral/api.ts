@@ -27,7 +27,6 @@ import {
   DEFAULT_ENABLED_FORMATS,
   DEFAULT_PAGE_SIZE,
   FALLBACK_COVER_URL,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   getPageHeadersForMode,
   HOT_UPDATES_ENDPOINT,
@@ -40,11 +39,9 @@ import {
   WEEBCENTRAL_TAGS,
 } from "./constants.js";
 import {
-  getChapterCacheBufferDurationMs,
   getConnectionBrowsingMode,
   getUserPreferences,
   normalizeFormatToken,
-  registerPreferencesInvalidationListener,
 } from "./preferences.js";
 import type {
   CompiledFilterContext,
@@ -59,7 +56,6 @@ import type {
 const DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
 const SERIES_CACHE_TTL_MS = 10_000;
 const SERIES_CACHE_MAX_ENTRIES = 10;
-const PAGE_CACHE_MAX_ENTRIES = 32;
 
 const TAG_LOOKUP = new Map<string, string>(
   WEEBCENTRAL_TAGS.map((t) => [t.id.toLowerCase(), t.title])
@@ -1449,23 +1445,6 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
   );
 }
 
-interface CachedChapterPages {
-  readonly fetchedAt: number;
-  readonly pages: ChapterPage[];
-}
-
-function cloneChapterPages(pages: readonly ChapterPage[]): ChapterPage[] {
-  const cloned = new Array<ChapterPage>(pages.length);
-  for (let i = 0, len = pages.length; i < len; i++) {
-    const page = pages[i]!;
-    cloned[i] = {
-      ...page,
-      ...(page.context ? { context: { ...page.context } } : {}),
-    };
-  }
-  return cloned;
-}
-
 export class WeebCentralApiClient {
   public readonly client: NetworkClient;
   private readonly seriesCache = new Map<string, CachedSeriesBundle>();
@@ -1473,14 +1452,8 @@ export class WeebCentralApiClient {
     string,
     Promise<CachedSeriesBundle>
   >();
-  private readonly pageCache = new Map<string, CachedChapterPages>();
-  private pageCacheGeneration = 0;
 
   constructor(client?: NetworkClient) {
-    registerPreferencesInvalidationListener(() => {
-      this.clearChapterPageCache();
-    });
-
     if (client) {
       this.client = client;
       return;
@@ -1508,11 +1481,6 @@ export class WeebCentralApiClient {
     });
 
     this.client = builder.build();
-  }
-
-  public clearChapterPageCache(): void {
-    this.pageCacheGeneration += 1;
-    this.pageCache.clear();
   }
 
   private async getHtml(
@@ -1939,61 +1907,26 @@ export class WeebCentralApiClient {
 
   /**
    * Fetches ordered absolute HTTPS image URLs for a chapter from
-   * `/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip`,
-   * buffering in memory (`Map` keyed by `${contentId}:${chapterId}`) per `chapter_cache_buffer`.
+   * `/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip`.
    */
   public async fetchChapterPages(
-    contentId: string,
+    _contentId: string,
     chapterId: string
   ): Promise<ChapterPage[]> {
-    const cleanSeriesId = extractSeriesId(contentId);
     const cleanChapterId = extractChapterId(chapterId);
-    const cacheKey = `${cleanSeriesId}:${cleanChapterId}`;
-
-    const prefs = await getUserPreferences();
-    const ttlMs = getChapterCacheBufferMs(prefs.chapterCacheBuffer);
-    if (ttlMs > 0) {
-      const cached = this.pageCache.get(cacheKey);
-      if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-        return cloneChapterPages(cached.pages);
-      }
-      if (cached) {
-        this.pageCache.delete(cacheKey);
-      }
-    }
-
-    const requestGeneration = this.pageCacheGeneration;
     const imagesUrl = `${CHAPTERS_BASE_URL}/${encodeURIComponent(
       cleanChapterId
     )}/images?is_prev=False&current_page=1&reading_style=long_strip`;
     const html = await this.getHtml(imagesUrl, true);
     const imageUrls = parseChapterPagesHtml(html);
 
-    const result: ChapterPage[] = imageUrls.map((url, idx) => ({
+    return imageUrls.map((url, idx) => ({
       url,
       context: {
         referer: REFERER_URL,
         pageNumber: idx + 1,
       },
     }));
-
-    const activeTtlMs = await getChapterCacheBufferDurationMs();
-    if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
-      if (this.pageCache.has(cacheKey)) {
-        this.pageCache.delete(cacheKey);
-      } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
-        const oldestKey = this.pageCache.keys().next().value;
-        if (oldestKey !== undefined) {
-          this.pageCache.delete(oldestKey);
-        }
-      }
-      this.pageCache.set(cacheKey, {
-        fetchedAt: Date.now(),
-        pages: cloneChapterPages(result),
-      });
-    }
-
-    return cloneChapterPages(result);
   }
 
   /**

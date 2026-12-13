@@ -105,7 +105,7 @@ if (fs.existsSync(sourcesJsonPath)) {
       } else if (sourceKey === "org.weebcentral") {
         cleanSource.id = "org.weebcentral";
         cleanSource.name = "Weeb Central";
-        cleanSource.version = 1.1;
+        cleanSource.version = 1.2;
         cleanSource.website = "https://weebcentral.com";
         cleanSource.rating = 0;
         cleanSource.thumbnail = "weebcentral.png";
@@ -117,7 +117,7 @@ if (fs.existsSync(sourcesJsonPath)) {
       } else if (sourceKey === "org.mangadot") {
         cleanSource.id = "org.mangadot";
         cleanSource.name = "MangaDotNet";
-        cleanSource.version = 1.0;
+        cleanSource.version = 1.1;
         cleanSource.website = "https://mangadot.net";
         cleanSource.rating = 0;
         cleanSource.thumbnail = "mangadot.png";

@@ -1,11 +1,8 @@
-import type {
-  ChapterCacheBufferOption,
-  ConnectionBrowsingMode,
-} from "./types.js";
+import type { ConnectionBrowsingMode } from "./types.js";
 
 export const SOURCE_ID = "org.weebcentral";
 export const SOURCE_NAME = "Weeb Central";
-export const SOURCE_VERSION = 1.1;
+export const SOURCE_VERSION = 1.2;
 
 export const BASE_URL = "https://weebcentral.com";
 export const REFERER_URL = "https://weebcentral.com/";
@@ -40,22 +37,6 @@ export const CONNECTION_BROWSING_MODE_OPTIONS = [
   { id: "standard_native", title: "Standard / Native" },
   { id: "strict_browser", title: "Strict Browser" },
 ] as const;
-
-export const DEFAULT_CHAPTER_CACHE_BUFFER: ChapterCacheBufferOption = "5m";
-
-export const CHAPTER_CACHE_BUFFER_OPTIONS = [
-  { id: "off", title: "Off (No Buffer)" },
-  { id: "5m", title: "5 Minutes Buffer (Default)" },
-  { id: "15m", title: "15 Minutes Buffer" },
-] as const;
-
-export const CHAPTER_CACHE_BUFFER_DURATION_MS: Readonly<
-  Record<ChapterCacheBufferOption, number>
-> = Object.freeze({
-  off: 0,
-  "5m": 5 * 60 * 1000,
-  "15m": 15 * 60 * 1000,
-});
 
 export const MOBILE_SAFARI_IMAGE_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
@@ -120,21 +101,6 @@ export function normalizeConnectionBrowsingMode(
   return DEFAULT_CONNECTION_BROWSING_MODE;
 }
 
-export function normalizeChapterCacheBuffer(
-  raw: unknown
-): ChapterCacheBufferOption {
-  if (raw === "off" || raw === "5m" || raw === "15m") {
-    return raw;
-  }
-  return DEFAULT_CHAPTER_CACHE_BUFFER;
-}
-
-export function getChapterCacheBufferMs(
-  option?: ChapterCacheBufferOption | string | null
-): number {
-  return CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
-}
-
 export function getImageHeadersForMode(
   mode?: ConnectionBrowsingMode | string | null
 ): Record<string, string> {
@@ -170,7 +136,6 @@ export const STANDARD_HEADERS: Readonly<Record<string, string>> =
 
 export const PREF_KEYS = {
   CONNECTION_BROWSING_MODE: "connection_browsing_mode",
-  CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
   ENABLED_FORMATS: "weebcentral_pref_enabled_formats",
   SHOW_ADULT: "weebcentral_pref_show_adult",
   EXCLUDED_TAGS: "weebcentral_pref_excluded_tags",

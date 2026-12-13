@@ -21,8 +21,6 @@ export type ConnectionBrowsingMode =
   | "standard_native"
   | "strict_browser";
 
-export type ChapterCacheBufferOption = "off" | "5m" | "15m";
-
 export type WeebCentralAdultFilter = "Any" | "True" | "False";
 
 export type WeebCentralTriFlag = "Any" | "True" | "False";
@@ -63,7 +61,6 @@ export interface WeebCentralRawChapter {
 
 export interface WeebCentralUserPreferences {
   connectionBrowsingMode: ConnectionBrowsingMode;
-  chapterCacheBuffer: ChapterCacheBufferOption;
   enabledFormats: string[];
   showAdult: boolean;
   excludedTags: string[];

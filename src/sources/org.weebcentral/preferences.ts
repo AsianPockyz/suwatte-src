@@ -7,33 +7,26 @@ import {
   UIToggle,
 } from "@suwatte/toolchain";
 import {
-  CHAPTER_CACHE_BUFFER_OPTIONS,
   CONNECTION_BROWSING_MODE_OPTIONS,
-  DEFAULT_CHAPTER_CACHE_BUFFER,
   DEFAULT_CONNECTION_BROWSING_MODE,
   DEFAULT_ENABLED_FORMATS,
   FORMAT_PREFERENCE_OPTIONS,
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   getPageHeadersForMode,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
   PREF_KEYS,
   WEEBCENTRAL_TAGS,
 } from "./constants.js";
 import type {
-  ChapterCacheBufferOption,
   ConnectionBrowsingMode,
   WeebCentralUserPreferences,
 } from "./types.js";
 
 export {
   getApiHeadersForMode,
-  getChapterCacheBufferMs,
   getImageHeadersForMode,
   getPageHeadersForMode,
-  normalizeChapterCacheBuffer,
   normalizeConnectionBrowsingMode,
 };
 
@@ -50,13 +43,6 @@ const UI_CONNECTION_BROWSING_MODE_OPTIONS =
     title: opt.title,
   }));
 
-const UI_CHAPTER_CACHE_BUFFER_OPTIONS = CHAPTER_CACHE_BUFFER_OPTIONS.map(
-  (opt) => ({
-    id: opt.id,
-    title: opt.title,
-  })
-);
-
 const UI_FORMAT_PREFERENCE_OPTIONS = FORMAT_PREFERENCE_OPTIONS.map((opt) => ({
   id: opt.id,
   title: opt.title,
@@ -70,7 +56,6 @@ const UI_TAG_OPTIONS = WEEBCENTRAL_TAGS.map((tag) => ({
 function createDefaultPreferences(): WeebCentralUserPreferences {
   return {
     connectionBrowsingMode: DEFAULT_CONNECTION_BROWSING_MODE,
-    chapterCacheBuffer: DEFAULT_CHAPTER_CACHE_BUFFER,
     enabledFormats: [...DEFAULT_ENABLED_FORMATS],
     showAdult: false,
     excludedTags: [],
@@ -235,13 +220,11 @@ async function hydratePreferencesFromStore(
   try {
     const [
       storedBrowsingMode,
-      storedChapterCacheBuffer,
       storedEnabledFormats,
       storedShowAdult,
       storedExcludedTags,
     ] = await Promise.all([
       ObjectStore.string(PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
-      ObjectStore.string(PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
       ObjectStore.get(PREF_KEYS.ENABLED_FORMATS).catch(() => null),
       ObjectStore.boolean(PREF_KEYS.SHOW_ADULT).catch(() => null),
       ObjectStore.get(PREF_KEYS.EXCLUDED_TAGS).catch(() => null),
@@ -255,12 +238,6 @@ async function hydratePreferencesFromStore(
       storedBrowsingMode !== null && storedBrowsingMode !== undefined
         ? normalizeConnectionBrowsingMode(storedBrowsingMode)
         : defaults.connectionBrowsingMode;
-
-    const chapterCacheBuffer: ChapterCacheBufferOption =
-      storedChapterCacheBuffer !== null &&
-      storedChapterCacheBuffer !== undefined
-        ? normalizeChapterCacheBuffer(storedChapterCacheBuffer)
-        : defaults.chapterCacheBuffer;
 
     let enabledFormats = defaults.enabledFormats;
     if (storedEnabledFormats !== null && storedEnabledFormats !== undefined) {
@@ -282,7 +259,6 @@ async function hydratePreferencesFromStore(
 
     memoryPreferences = {
       connectionBrowsingMode,
-      chapterCacheBuffer,
       enabledFormats,
       showAdult,
       excludedTags,
@@ -326,15 +302,6 @@ export async function getConnectionBrowsingMode(): Promise<ConnectionBrowsingMod
   return (await getUserPreferences()).connectionBrowsingMode;
 }
 
-export async function getChapterCacheBuffer(): Promise<ChapterCacheBufferOption> {
-  return (await getUserPreferences()).chapterCacheBuffer;
-}
-
-export async function getChapterCacheBufferDurationMs(): Promise<number> {
-  const option = await getChapterCacheBuffer();
-  return getChapterCacheBufferMs(option);
-}
-
 export async function getShowAdultPreference(): Promise<boolean> {
   return (await getUserPreferences()).showAdult;
 }
@@ -356,30 +323,13 @@ export async function buildSettingsForm(): Promise<UIForm> {
     defaultValue: DEFAULT_CONNECTION_BROWSING_MODE,
   };
 
-  const chapterCacheBufferPickerProps: UIPickerProps & {
-    description?: string;
-    type?: PreferenceType;
-  } = {
-    id: PREF_KEYS.CHAPTER_CACHE_BUFFER,
-    title: "Chapter Page Cache Buffer",
-    description:
-      "Reuses recently fetched chapter page arrays in memory to avoid duplicate requests.",
-    type: PreferenceType.SELECT,
-    options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
-    currentValue: prefs.chapterCacheBuffer,
-    defaultValue: DEFAULT_CHAPTER_CACHE_BUFFER,
-  };
-
   return {
     sections: [
       {
         header: "Reader & Connection Settings",
         footer:
-          "Controls the HTTP header fingerprint sent to WeebCentral and configures in-memory chapter page buffering.",
-        views: [
-          UIPicker(connectionBrowsingModePickerProps),
-          UIPicker(chapterCacheBufferPickerProps),
-        ],
+          "Controls the HTTP header fingerprint sent to WeebCentral and its image CDN.",
+        views: [UIPicker(connectionBrowsingModePickerProps)],
       },
       {
         header: "Content & Maturity Filtering",
@@ -439,7 +389,6 @@ export async function updateUserPreferences(
 
   let {
     connectionBrowsingMode,
-    chapterCacheBuffer,
     enabledFormats,
     showAdult,
     excludedTags,
@@ -462,21 +411,6 @@ export async function updateUserPreferences(
         ObjectStore.set(
           PREF_KEYS.CONNECTION_BROWSING_MODE,
           connectionBrowsingMode
-        ).catch(() => {})
-      );
-    }
-  }
-
-  const rawChapterCacheBuffer =
-    data[PREF_KEYS.CHAPTER_CACHE_BUFFER] ??
-    data["weebcentral_pref_chapter_cache_buffer"];
-  if (typeof rawChapterCacheBuffer === "string") {
-    chapterCacheBuffer = normalizeChapterCacheBuffer(rawChapterCacheBuffer);
-    if (storeAvailable) {
-      writeTasks.push(
-        ObjectStore.set(
-          PREF_KEYS.CHAPTER_CACHE_BUFFER,
-          chapterCacheBuffer
         ).catch(() => {})
       );
     }
@@ -520,7 +454,6 @@ export async function updateUserPreferences(
   // Assign a fresh immutable snapshot reference so WeakMap caches update immediately
   memoryPreferences = {
     connectionBrowsingMode,
-    chapterCacheBuffer,
     enabledFormats,
     showAdult,
     excludedTags,

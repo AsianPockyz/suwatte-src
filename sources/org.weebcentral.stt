@@ -1730,15 +1730,13 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.WEEBCENTRAL_OFFICIAL_OPTIONS = exports.WEEBCENTRAL_ADULT_OPTIONS = exports.WEEBCENTRAL_SORT_OPTIONS = exports.ADULT_TAGS_SET = exports.WEEBCENTRAL_TAGS = exports.WEEBCENTRAL_STATUSES = exports.WEEBCENTRAL_FORMATS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.STANDARD_HEADERS = exports.getApiHeadersForMode = exports.STRICT_BROWSER_PAGE_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_PAGE_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_PAGE_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CHAPTER_URL_REGEX = exports.SERIES_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.CHAPTERS_BASE_URL = exports.SERIES_BASE_URL = exports.LATEST_UPDATES_ENDPOINT = exports.HOT_UPDATES_ENDPOINT = exports.SEARCH_DATA_ENDPOINT = exports.THUMBNAIL_FILENAME = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.WEEBCENTRAL_OFFICIAL_OPTIONS = exports.WEEBCENTRAL_ADULT_OPTIONS = exports.WEEBCENTRAL_SORT_OPTIONS = exports.ADULT_TAGS_SET = exports.WEEBCENTRAL_TAGS = exports.WEEBCENTRAL_STATUSES = exports.WEEBCENTRAL_FORMATS = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.PREF_KEYS = exports.STANDARD_HEADERS = exports.getApiHeadersForMode = exports.STRICT_BROWSER_PAGE_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_PAGE_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_PAGE_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CHAPTER_URL_REGEX = exports.SERIES_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.CHAPTERS_BASE_URL = exports.SERIES_BASE_URL = exports.LATEST_UPDATES_ENDPOINT = exports.HOT_UPDATES_ENDPOINT = exports.SEARCH_DATA_ENDPOINT = exports.THUMBNAIL_FILENAME = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
       exports.normalizeConnectionBrowsingMode = normalizeConnectionBrowsingMode;
-      exports.normalizeChapterCacheBuffer = normalizeChapterCacheBuffer;
-      exports.getChapterCacheBufferMs = getChapterCacheBufferMs;
       exports.getImageHeadersForMode = getImageHeadersForMode;
       exports.getPageHeadersForMode = getPageHeadersForMode;
       exports.SOURCE_ID = "org.weebcentral";
       exports.SOURCE_NAME = "Weeb Central";
-      exports.SOURCE_VERSION = 1.1;
+      exports.SOURCE_VERSION = 1.2;
       exports.BASE_URL = "https://weebcentral.com";
       exports.REFERER_URL = "https://weebcentral.com/";
       exports.ORIGIN_URL = "https://weebcentral.com";
@@ -1761,17 +1759,6 @@ var SourcePackage = (() => {
         { id: "standard_native", title: "Standard / Native" },
         { id: "strict_browser", title: "Strict Browser" }
       ];
-      exports.DEFAULT_CHAPTER_CACHE_BUFFER = "5m";
-      exports.CHAPTER_CACHE_BUFFER_OPTIONS = [
-        { id: "off", title: "Off (No Buffer)" },
-        { id: "5m", title: "5 Minutes Buffer (Default)" },
-        { id: "15m", title: "15 Minutes Buffer" }
-      ];
-      exports.CHAPTER_CACHE_BUFFER_DURATION_MS = Object.freeze({
-        off: 0,
-        "5m": 5 * 60 * 1e3,
-        "15m": 15 * 60 * 1e3
-      });
       exports.MOBILE_SAFARI_IMAGE_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
         Referer: exports.REFERER_URL,
@@ -1816,15 +1803,6 @@ var SourcePackage = (() => {
         }
         return exports.DEFAULT_CONNECTION_BROWSING_MODE;
       }
-      function normalizeChapterCacheBuffer(raw) {
-        if (raw === "off" || raw === "5m" || raw === "15m") {
-          return raw;
-        }
-        return exports.DEFAULT_CHAPTER_CACHE_BUFFER;
-      }
-      function getChapterCacheBufferMs(option) {
-        return exports.CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
-      }
       function getImageHeadersForMode(mode) {
         switch (normalizeConnectionBrowsingMode(mode)) {
           case "standard_native":
@@ -1851,7 +1829,6 @@ var SourcePackage = (() => {
       exports.STANDARD_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
       exports.PREF_KEYS = {
         CONNECTION_BROWSING_MODE: "connection_browsing_mode",
-        CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
         ENABLED_FORMATS: "weebcentral_pref_enabled_formats",
         SHOW_ADULT: "weebcentral_pref_show_adult",
         EXCLUDED_TAGS: "weebcentral_pref_excluded_tags"
@@ -1950,7 +1927,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.normalizeChapterCacheBuffer = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getChapterCacheBufferMs = exports.getApiHeadersForMode = void 0;
+      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = void 0;
       exports.registerPreferencesInvalidationListener = registerPreferencesInvalidationListener;
       exports.invalidatePreferencesCache = invalidatePreferencesCache;
       exports.parseStringList = parseStringList;
@@ -1958,8 +1935,6 @@ var SourcePackage = (() => {
       exports.normalizeFormatsList = normalizeFormatsList;
       exports.getUserPreferences = getUserPreferences;
       exports.getConnectionBrowsingMode = getConnectionBrowsingMode;
-      exports.getChapterCacheBuffer = getChapterCacheBuffer;
-      exports.getChapterCacheBufferDurationMs = getChapterCacheBufferDurationMs;
       exports.getShowAdultPreference = getShowAdultPreference;
       exports.buildSettingsForm = buildSettingsForm;
       exports.updateUserPreferences = updateUserPreferences;
@@ -1968,17 +1943,11 @@ var SourcePackage = (() => {
       Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getApiHeadersForMode;
       } });
-      Object.defineProperty(exports, "getChapterCacheBufferMs", { enumerable: true, get: function() {
-        return constants_js_1.getChapterCacheBufferMs;
-      } });
       Object.defineProperty(exports, "getImageHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getImageHeadersForMode;
       } });
       Object.defineProperty(exports, "getPageHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getPageHeadersForMode;
-      } });
-      Object.defineProperty(exports, "normalizeChapterCacheBuffer", { enumerable: true, get: function() {
-        return constants_js_1.normalizeChapterCacheBuffer;
       } });
       Object.defineProperty(exports, "normalizeConnectionBrowsingMode", { enumerable: true, get: function() {
         return constants_js_1.normalizeConnectionBrowsingMode;
@@ -1994,10 +1963,6 @@ var SourcePackage = (() => {
         id: opt.id,
         title: opt.title
       }));
-      var UI_CHAPTER_CACHE_BUFFER_OPTIONS = constants_js_1.CHAPTER_CACHE_BUFFER_OPTIONS.map((opt) => ({
-        id: opt.id,
-        title: opt.title
-      }));
       var UI_FORMAT_PREFERENCE_OPTIONS = constants_js_1.FORMAT_PREFERENCE_OPTIONS.map((opt) => ({
         id: opt.id,
         title: opt.title
@@ -2009,7 +1974,6 @@ var SourcePackage = (() => {
       function createDefaultPreferences() {
         return {
           connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
-          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
           enabledFormats: [...constants_js_1.DEFAULT_ENABLED_FORMATS],
           showAdult: false,
           excludedTags: []
@@ -2148,9 +2112,8 @@ var SourcePackage = (() => {
         }
         const defaults = createDefaultPreferences();
         try {
-          const [storedBrowsingMode, storedChapterCacheBuffer, storedEnabledFormats, storedShowAdult, storedExcludedTags] = await Promise.all([
+          const [storedBrowsingMode, storedEnabledFormats, storedShowAdult, storedExcludedTags] = await Promise.all([
             ObjectStore.string(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
-            ObjectStore.string(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.ENABLED_FORMATS).catch(() => null),
             ObjectStore.boolean(constants_js_1.PREF_KEYS.SHOW_ADULT).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.EXCLUDED_TAGS).catch(() => null)
@@ -2159,7 +2122,6 @@ var SourcePackage = (() => {
             return memoryPreferences;
           }
           const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : defaults.connectionBrowsingMode;
-          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : defaults.chapterCacheBuffer;
           let enabledFormats = defaults.enabledFormats;
           if (storedEnabledFormats !== null && storedEnabledFormats !== void 0) {
             const parsedFormats = normalizeFormatsList(storedEnabledFormats);
@@ -2171,7 +2133,6 @@ var SourcePackage = (() => {
           const excludedTags = storedExcludedTags !== null && storedExcludedTags !== void 0 ? parseStringList(storedExcludedTags) : defaults.excludedTags;
           memoryPreferences = {
             connectionBrowsingMode,
-            chapterCacheBuffer,
             enabledFormats,
             showAdult,
             excludedTags
@@ -2203,13 +2164,6 @@ var SourcePackage = (() => {
       async function getConnectionBrowsingMode() {
         return (await getUserPreferences()).connectionBrowsingMode;
       }
-      async function getChapterCacheBuffer() {
-        return (await getUserPreferences()).chapterCacheBuffer;
-      }
-      async function getChapterCacheBufferDurationMs() {
-        const option = await getChapterCacheBuffer();
-        return (0, constants_js_1.getChapterCacheBufferMs)(option);
-      }
       async function getShowAdultPreference() {
         return (await getUserPreferences()).showAdult;
       }
@@ -2224,24 +2178,12 @@ var SourcePackage = (() => {
           currentValue: prefs.connectionBrowsingMode,
           defaultValue: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE
         };
-        const chapterCacheBufferPickerProps = {
-          id: constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER,
-          title: "Chapter Page Cache Buffer",
-          description: "Reuses recently fetched chapter page arrays in memory to avoid duplicate requests.",
-          type: PreferenceType.SELECT,
-          options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
-          currentValue: prefs.chapterCacheBuffer,
-          defaultValue: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
-        };
         return {
           sections: [
             {
               header: "Reader & Connection Settings",
-              footer: "Controls the HTTP header fingerprint sent to WeebCentral and configures in-memory chapter page buffering.",
-              views: [
-                (0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps),
-                (0, toolchain_1.UIPicker)(chapterCacheBufferPickerProps)
-              ]
+              footer: "Controls the HTTP header fingerprint sent to WeebCentral and its image CDN.",
+              views: [(0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps)]
             },
             {
               header: "Content & Maturity Filtering",
@@ -2287,13 +2229,13 @@ var SourcePackage = (() => {
         };
       }
       async function updateUserPreferences(data) {
-        var _a, _b, _c;
+        var _a, _b;
         if (!isRecord(data)) {
           return;
         }
         const current = isHydrated ? memoryPreferences : await getUserPreferences();
         invalidatePreferencesCache();
-        let { connectionBrowsingMode, chapterCacheBuffer, enabledFormats, showAdult, excludedTags } = current;
+        let { connectionBrowsingMode, enabledFormats, showAdult, excludedTags } = current;
         if (!enabledFormats || enabledFormats.length === 0) {
           enabledFormats = [...constants_js_1.DEFAULT_ENABLED_FORMATS];
         }
@@ -2304,14 +2246,6 @@ var SourcePackage = (() => {
           connectionBrowsingMode = (0, constants_js_1.normalizeConnectionBrowsingMode)(rawBrowsingMode);
           if (storeAvailable) {
             writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE, connectionBrowsingMode).catch(() => {
-            }));
-          }
-        }
-        const rawChapterCacheBuffer = (_b = data[constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER]) != null ? _b : data["weebcentral_pref_chapter_cache_buffer"];
-        if (typeof rawChapterCacheBuffer === "string") {
-          chapterCacheBuffer = (0, constants_js_1.normalizeChapterCacheBuffer)(rawChapterCacheBuffer);
-          if (storeAvailable) {
-            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER, chapterCacheBuffer).catch(() => {
             }));
           }
         }
@@ -2331,7 +2265,7 @@ var SourcePackage = (() => {
             }));
           }
         }
-        const rawEnabledFormats = (_c = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _c : data["weebcentral_pref_formats"];
+        const rawEnabledFormats = (_b = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _b : data["weebcentral_pref_formats"];
         if (rawEnabledFormats !== void 0 && rawEnabledFormats !== null) {
           const parsedFormats = normalizeFormatsList(rawEnabledFormats);
           enabledFormats = parsedFormats.length > 0 ? parsedFormats : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
@@ -2342,7 +2276,6 @@ var SourcePackage = (() => {
         }
         memoryPreferences = {
           connectionBrowsingMode,
-          chapterCacheBuffer,
           enabledFormats,
           showAdult,
           excludedTags
@@ -2423,7 +2356,6 @@ var SourcePackage = (() => {
       var DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
       var SERIES_CACHE_TTL_MS = 1e4;
       var SERIES_CACHE_MAX_ENTRIES = 10;
-      var PAGE_CACHE_MAX_ENTRIES = 32;
       var TAG_LOOKUP = new Map(constants_js_1.WEEBCENTRAL_TAGS.map((t) => [t.id.toLowerCase(), t.title]));
       var filterContextCacheStandard = /* @__PURE__ */ new WeakMap();
       var filterContextCacheAdultOverride = /* @__PURE__ */ new WeakMap();
@@ -3455,27 +3387,11 @@ var SourcePackage = (() => {
           return { error };
         });
       }
-      function cloneChapterPages(pages) {
-        const cloned = new Array(pages.length);
-        for (let i = 0, len = pages.length; i < len; i++) {
-          const page = pages[i];
-          cloned[i] = {
-            ...page,
-            ...page.context ? { context: { ...page.context } } : {}
-          };
-        }
-        return cloned;
-      }
       var WeebCentralApiClient = class {
         constructor(client) {
           __publicField(this, "client");
           __publicField(this, "seriesCache", /* @__PURE__ */ new Map());
           __publicField(this, "inflightSeriesRequests", /* @__PURE__ */ new Map());
-          __publicField(this, "pageCache", /* @__PURE__ */ new Map());
-          __publicField(this, "pageCacheGeneration", 0);
-          (0, preferences_js_1.registerPreferencesInvalidationListener)(() => {
-            this.clearChapterPageCache();
-          });
           if (client) {
             this.client = client;
             return;
@@ -3497,10 +3413,6 @@ var SourcePackage = (() => {
             return response;
           });
           this.client = builder.build();
-        }
-        clearChapterPageCache() {
-          this.pageCacheGeneration += 1;
-          this.pageCache.clear();
         }
         async getHtml(url, isHtmx = false, allowEmpty = false) {
           var _a;
@@ -3808,51 +3720,20 @@ var SourcePackage = (() => {
         }
         /**
          * Fetches ordered absolute HTTPS image URLs for a chapter from
-         * `/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip`,
-         * buffering in memory (`Map` keyed by `${contentId}:${chapterId}`) per `chapter_cache_buffer`.
+         * `/chapters/{chapterId}/images?is_prev=False&current_page=1&reading_style=long_strip`.
          */
-        async fetchChapterPages(contentId, chapterId) {
-          const cleanSeriesId = extractSeriesId(contentId);
+        async fetchChapterPages(_contentId, chapterId) {
           const cleanChapterId = extractChapterId(chapterId);
-          const cacheKey = `${cleanSeriesId}:${cleanChapterId}`;
-          const prefs = await (0, preferences_js_1.getUserPreferences)();
-          const ttlMs = (0, constants_js_1.getChapterCacheBufferMs)(prefs.chapterCacheBuffer);
-          if (ttlMs > 0) {
-            const cached = this.pageCache.get(cacheKey);
-            if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-              return cloneChapterPages(cached.pages);
-            }
-            if (cached) {
-              this.pageCache.delete(cacheKey);
-            }
-          }
-          const requestGeneration = this.pageCacheGeneration;
           const imagesUrl = `${constants_js_1.CHAPTERS_BASE_URL}/${encodeURIComponent(cleanChapterId)}/images?is_prev=False&current_page=1&reading_style=long_strip`;
           const html = await this.getHtml(imagesUrl, true);
           const imageUrls = parseChapterPagesHtml(html);
-          const result = imageUrls.map((url, idx) => ({
+          return imageUrls.map((url, idx) => ({
             url,
             context: {
               referer: constants_js_1.REFERER_URL,
               pageNumber: idx + 1
             }
           }));
-          const activeTtlMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
-          if (activeTtlMs > 0 && this.pageCacheGeneration === requestGeneration) {
-            if (this.pageCache.has(cacheKey)) {
-              this.pageCache.delete(cacheKey);
-            } else if (this.pageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
-              const oldestKey = this.pageCache.keys().next().value;
-              if (oldestKey !== void 0) {
-                this.pageCache.delete(oldestKey);
-              }
-            }
-            this.pageCache.set(cacheKey, {
-              fetchedAt: Date.now(),
-              pages: cloneChapterPages(result)
-            });
-          }
-          return cloneChapterPages(result);
         }
         /**
          * Injects active Connection / Browsing Mode headers and `Referer: https://weebcentral.com/`
@@ -4086,7 +3967,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.parseUpdatesHtml = exports.parseSeriesDetailHtml = exports.parseSearchResultsHtml = exports.parseChapterPagesHtml = exports.parseChapterListHtml = exports.extractSeriesId = exports.extractChapterId = void 0;
+      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getPageHeadersForMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.parseUpdatesHtml = exports.parseSeriesDetailHtml = exports.parseSearchResultsHtml = exports.parseChapterPagesHtml = exports.parseChapterListHtml = exports.extractSeriesId = exports.extractChapterId = void 0;
       var toolchain_1 = require_dist();
       var api_js_1 = require_api();
       var constants_js_1 = require_constants();
@@ -4245,7 +4126,6 @@ var SourcePackage = (() => {
           __publicField(this, "getPageHeadersForMode", constants_js_1.getPageHeadersForMode);
           __publicField(this, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
           __publicField(this, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
-          __publicField(this, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
           __publicField(this, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
           this.api = api instanceof api_js_1.WeebCentralApiClient ? api : new api_js_1.WeebCentralApiClient();
         }
@@ -4459,7 +4339,6 @@ var SourcePackage = (() => {
       __publicField(_Target, "getPageHeadersForMode", constants_js_1.getPageHeadersForMode);
       __publicField(_Target, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
       __publicField(_Target, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
-      __publicField(_Target, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
       __publicField(_Target, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
       var Target = _Target;
       exports.default = Target;
@@ -4504,9 +4383,6 @@ var SourcePackage = (() => {
         return constants_js_2.getPageHeadersForMode;
       } });
       var preferences_js_2 = require_preferences();
-      Object.defineProperty(exports, "getChapterCacheBufferDurationMs", { enumerable: true, get: function() {
-        return preferences_js_2.getChapterCacheBufferDurationMs;
-      } });
       Object.defineProperty(exports, "getConnectionBrowsingMode", { enumerable: true, get: function() {
         return preferences_js_2.getConnectionBrowsingMode;
       } });
@@ -4524,7 +4400,7 @@ var SourcePackage = (() => {
       var runtime = require_runtime();
       var sourceModule = require_org();
       var cls = runtime.resolveDefaultExport(sourceModule);
-      exports.SourceMetadata = { "id": "org.weebcentral", "name": "Weeb Central", "version": 1.1, "website": "https://weebcentral.com", "rating": 0, "thumbnail": "https://weebcentral.com/static/images/brand.png", "languages": ["en"] };
+      exports.SourceMetadata = { "id": "org.weebcentral", "name": "Weeb Central", "version": 1.2, "website": "https://weebcentral.com", "rating": 0, "thumbnail": "https://weebcentral.com/static/images/brand.png", "languages": ["en"] };
       exports.SourceConfiguration = null;
       exports.bootstrap = function bootstrap() {
         var args = null;

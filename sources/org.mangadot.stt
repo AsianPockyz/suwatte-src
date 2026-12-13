@@ -821,15 +821,13 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.MANGADOT_TAGS = exports.MANGADOT_GENRES = exports.MANGADOT_SORT_OPTIONS = exports.MANGADOT_STATUSES = exports.MANGADOT_ORIGINS = exports.FORMAT_TO_ORIGIN = exports.ORIGIN_TO_FORMAT = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.ADULT_GENRES_SET = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.PREF_KEYS = exports.STANDARD_HEADERS = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CHAPTER_CACHE_BUFFER_DURATION_MS = exports.CHAPTER_CACHE_BUFFER_OPTIONS = exports.DEFAULT_CHAPTER_CACHE_BUFFER = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CHAPTER_ID_PREFIX_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.THUMBNAIL_FILENAME = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CHAPTERS_ENDPOINT_BASE = exports.UPLOADS_ENDPOINT_BASE = exports.MANGA_ENDPOINT_BASE = exports.SECTION_ENDPOINT_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
+      exports.MANGADOT_TAGS = exports.MANGADOT_GENRES = exports.MANGADOT_SORT_OPTIONS = exports.MANGADOT_STATUSES = exports.MANGADOT_ORIGINS = exports.FORMAT_TO_ORIGIN = exports.ORIGIN_TO_FORMAT = exports.DEFAULT_ENABLED_FORMATS = exports.FORMAT_PREFERENCE_OPTIONS = exports.ADULT_GENRES_SET = exports.NSFW_RATINGS_SET = exports.ALL_CONTENT_RATINGS = exports.DEFAULT_ALLOWED_CONTENT_RATINGS = exports.CONTENT_RATING_OPTIONS = exports.PREF_KEYS = exports.STANDARD_HEADERS = exports.STRICT_BROWSER_API_HEADERS = exports.STRICT_BROWSER_IMAGE_HEADERS = exports.STANDARD_NATIVE_API_HEADERS = exports.STANDARD_NATIVE_IMAGE_HEADERS = exports.MOBILE_SAFARI_API_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS = exports.CONNECTION_BROWSING_MODE_OPTIONS = exports.DEFAULT_CONNECTION_BROWSING_MODE = exports.MOBILE_SAFARI_USER_AGENT = exports.CHAPTER_ID_PREFIX_REGEX = exports.MANGA_URL_REGEX = exports.RATE_LIMIT_PER_SECOND = exports.DEFAULT_PAGE_SIZE = exports.THUMBNAIL_FILENAME = exports.FALLBACK_COVER_URL = exports.CLOUDFLARE_FALLBACK_URL = exports.ORIGIN_URL = exports.REFERER_URL = exports.CHAPTERS_ENDPOINT_BASE = exports.UPLOADS_ENDPOINT_BASE = exports.MANGA_ENDPOINT_BASE = exports.SECTION_ENDPOINT_BASE = exports.SEARCH_ENDPOINT = exports.API_BASE = exports.BASE_URL = exports.SOURCE_VERSION = exports.SOURCE_NAME = exports.SOURCE_ID = void 0;
       exports.normalizeConnectionBrowsingMode = normalizeConnectionBrowsingMode;
-      exports.normalizeChapterCacheBuffer = normalizeChapterCacheBuffer;
-      exports.getChapterCacheBufferMs = getChapterCacheBufferMs;
       exports.getImageHeadersForMode = getImageHeadersForMode;
       exports.getApiHeadersForMode = getApiHeadersForMode;
       exports.SOURCE_ID = "org.mangadot";
       exports.SOURCE_NAME = "MangaDotNet";
-      exports.SOURCE_VERSION = 1;
+      exports.SOURCE_VERSION = 1.1;
       exports.BASE_URL = "https://mangadot.net";
       exports.API_BASE = "https://mangadot.net/api";
       exports.SEARCH_ENDPOINT = `${exports.API_BASE}/search`;
@@ -853,17 +851,6 @@ var SourcePackage = (() => {
         { id: "standard_native", title: "Standard / Native" },
         { id: "strict_browser", title: "Strict Browser" }
       ];
-      exports.DEFAULT_CHAPTER_CACHE_BUFFER = "5m";
-      exports.CHAPTER_CACHE_BUFFER_OPTIONS = [
-        { id: "off", title: "Off (Always Fetch Fresh)" },
-        { id: "5m", title: "5 Minutes Buffer (Recommended)" },
-        { id: "15m", title: "15 Minutes Buffer" }
-      ];
-      exports.CHAPTER_CACHE_BUFFER_DURATION_MS = Object.freeze({
-        off: 0,
-        "5m": 5 * 60 * 1e3,
-        "15m": 15 * 60 * 1e3
-      });
       exports.MOBILE_SAFARI_IMAGE_HEADERS = Object.freeze({
         "User-Agent": exports.MOBILE_SAFARI_USER_AGENT,
         Referer: exports.REFERER_URL,
@@ -910,15 +897,6 @@ var SourcePackage = (() => {
         }
         return exports.DEFAULT_CONNECTION_BROWSING_MODE;
       }
-      function normalizeChapterCacheBuffer(raw) {
-        if (raw === "off" || raw === "5m" || raw === "15m") {
-          return raw;
-        }
-        return exports.DEFAULT_CHAPTER_CACHE_BUFFER;
-      }
-      function getChapterCacheBufferMs(option) {
-        return exports.CHAPTER_CACHE_BUFFER_DURATION_MS[normalizeChapterCacheBuffer(option)];
-      }
       function getImageHeadersForMode(mode) {
         switch (normalizeConnectionBrowsingMode(mode)) {
           case "standard_native":
@@ -944,7 +922,6 @@ var SourcePackage = (() => {
       exports.STANDARD_HEADERS = exports.MOBILE_SAFARI_IMAGE_HEADERS;
       exports.PREF_KEYS = {
         CONNECTION_BROWSING_MODE: "connection_browsing_mode",
-        CHAPTER_CACHE_BUFFER: "chapter_cache_buffer",
         DEDUPLICATE_CHAPTERS: "mangadot_pref_deduplicate_chapters",
         SCANLATOR_WHITELIST: "mangadot_pref_scanlator_whitelist",
         CONTENT_RATINGS: "mangadot_pref_content_ratings",
@@ -1130,7 +1107,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.normalizeChapterCacheBuffer = exports.getImageHeadersForMode = exports.getChapterCacheBufferMs = exports.getApiHeadersForMode = void 0;
+      exports.PreferenceType = exports.normalizeConnectionBrowsingMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = void 0;
       exports.registerPreferencesInvalidationListener = registerPreferencesInvalidationListener;
       exports.invalidatePreferencesCache = invalidatePreferencesCache;
       exports.hasNsfwRating = hasNsfwRating;
@@ -1141,8 +1118,6 @@ var SourcePackage = (() => {
       exports.getUserPreferences = getUserPreferences;
       exports.getConnectionBrowsingMode = getConnectionBrowsingMode;
       exports.getCachedConnectionBrowsingMode = getCachedConnectionBrowsingMode;
-      exports.getChapterCacheBuffer = getChapterCacheBuffer;
-      exports.getChapterCacheBufferDurationMs = getChapterCacheBufferDurationMs;
       exports.getShowNsfwPreference = getShowNsfwPreference;
       exports.buildSettingsForm = buildSettingsForm;
       exports.updateUserPreferences = updateUserPreferences;
@@ -1151,14 +1126,8 @@ var SourcePackage = (() => {
       Object.defineProperty(exports, "getApiHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getApiHeadersForMode;
       } });
-      Object.defineProperty(exports, "getChapterCacheBufferMs", { enumerable: true, get: function() {
-        return constants_js_1.getChapterCacheBufferMs;
-      } });
       Object.defineProperty(exports, "getImageHeadersForMode", { enumerable: true, get: function() {
         return constants_js_1.getImageHeadersForMode;
-      } });
-      Object.defineProperty(exports, "normalizeChapterCacheBuffer", { enumerable: true, get: function() {
-        return constants_js_1.normalizeChapterCacheBuffer;
       } });
       Object.defineProperty(exports, "normalizeConnectionBrowsingMode", { enumerable: true, get: function() {
         return constants_js_1.normalizeConnectionBrowsingMode;
@@ -1171,10 +1140,6 @@ var SourcePackage = (() => {
         PreferenceType2["TEXT"] = "textfield";
       })(PreferenceType || (exports.PreferenceType = PreferenceType = {}));
       var UI_CONNECTION_BROWSING_MODE_OPTIONS = constants_js_1.CONNECTION_BROWSING_MODE_OPTIONS.map((opt) => ({
-        id: opt.id,
-        title: opt.title
-      }));
-      var UI_CHAPTER_CACHE_BUFFER_OPTIONS = constants_js_1.CHAPTER_CACHE_BUFFER_OPTIONS.map((opt) => ({
         id: opt.id,
         title: opt.title
       }));
@@ -1197,7 +1162,6 @@ var SourcePackage = (() => {
       function createDefaultPreferences() {
         return {
           connectionBrowsingMode: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE,
-          chapterCacheBuffer: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER,
           deduplicateChapters: true,
           scanlatorWhitelist: [],
           contentRatings: [...constants_js_1.DEFAULT_ALLOWED_CONTENT_RATINGS],
@@ -1396,9 +1360,8 @@ var SourcePackage = (() => {
         }
         const defaults = createDefaultPreferences();
         try {
-          const [storedBrowsingMode, storedChapterCacheBuffer, storedDedup, storedWhitelist, storedRatings, storedLegacyNsfw, storedExcludedGenres, storedExcludedTags, storedEnabledFormats] = await Promise.all([
+          const [storedBrowsingMode, storedDedup, storedWhitelist, storedRatings, storedLegacyNsfw, storedExcludedGenres, storedExcludedTags, storedEnabledFormats] = await Promise.all([
             ObjectStore.string(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE).catch(() => null),
-            ObjectStore.string(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.DEDUPLICATE_CHAPTERS).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.SCANLATOR_WHITELIST).catch(() => null),
             ObjectStore.get(constants_js_1.PREF_KEYS.CONTENT_RATINGS).catch(() => null),
@@ -1411,7 +1374,6 @@ var SourcePackage = (() => {
             return memoryPreferences;
           }
           const connectionBrowsingMode = storedBrowsingMode !== null && storedBrowsingMode !== void 0 ? (0, constants_js_1.normalizeConnectionBrowsingMode)(storedBrowsingMode) : defaults.connectionBrowsingMode;
-          const chapterCacheBuffer = storedChapterCacheBuffer !== null && storedChapterCacheBuffer !== void 0 ? (0, constants_js_1.normalizeChapterCacheBuffer)(storedChapterCacheBuffer) : defaults.chapterCacheBuffer;
           let deduplicateChapters = defaults.deduplicateChapters;
           if (typeof storedDedup === "boolean") {
             deduplicateChapters = storedDedup;
@@ -1446,7 +1408,6 @@ var SourcePackage = (() => {
           const showNsfw = hasNsfwRating(contentRatings);
           memoryPreferences = {
             connectionBrowsingMode,
-            chapterCacheBuffer,
             deduplicateChapters,
             scanlatorWhitelist,
             contentRatings,
@@ -1488,13 +1449,6 @@ var SourcePackage = (() => {
         }
         return (0, constants_js_1.normalizeConnectionBrowsingMode)(memoryPreferences.connectionBrowsingMode);
       }
-      async function getChapterCacheBuffer() {
-        return (await getUserPreferences()).chapterCacheBuffer;
-      }
-      async function getChapterCacheBufferDurationMs() {
-        const option = await getChapterCacheBuffer();
-        return (0, constants_js_1.getChapterCacheBufferMs)(option);
-      }
       async function getShowNsfwPreference() {
         return (await getUserPreferences()).showNsfw;
       }
@@ -1510,24 +1464,12 @@ var SourcePackage = (() => {
           currentValue: prefs.connectionBrowsingMode,
           defaultValue: constants_js_1.DEFAULT_CONNECTION_BROWSING_MODE
         };
-        const chapterCacheBufferPickerProps = {
-          id: constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER,
-          title: "Chapter Page Cache Buffer",
-          description: "Reuses recently fetched chapter page arrays in memory to avoid duplicate requests.",
-          type: PreferenceType.SELECT,
-          options: UI_CHAPTER_CACHE_BUFFER_OPTIONS,
-          currentValue: prefs.chapterCacheBuffer,
-          defaultValue: constants_js_1.DEFAULT_CHAPTER_CACHE_BUFFER
-        };
         return {
           sections: [
             {
               header: "Reader & Connection Settings",
-              footer: "Controls the HTTP header fingerprint sent to MangaDotNet and configures in-memory chapter page buffering.",
-              views: [
-                (0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps),
-                (0, toolchain_1.UIPicker)(chapterCacheBufferPickerProps)
-              ]
+              footer: "Controls the HTTP header fingerprint sent to MangaDotNet and its image CDN.",
+              views: [(0, toolchain_1.UIPicker)(connectionBrowsingModePickerProps)]
             },
             {
               header: "Chapter & Scanlator Management",
@@ -1606,13 +1548,13 @@ var SourcePackage = (() => {
         };
       }
       async function updateUserPreferences(data) {
-        var _a, _b, _c;
+        var _a, _b;
         if (!isRecord(data)) {
           return;
         }
         const current = isHydrated ? memoryPreferences : await getUserPreferences();
         invalidatePreferencesCache();
-        let { connectionBrowsingMode, chapterCacheBuffer, deduplicateChapters, scanlatorWhitelist, contentRatings, showNsfw, excludedGenres, excludedTags, enabledFormats } = current;
+        let { connectionBrowsingMode, deduplicateChapters, scanlatorWhitelist, contentRatings, showNsfw, excludedGenres, excludedTags, enabledFormats } = current;
         if (!enabledFormats || enabledFormats.length === 0) {
           enabledFormats = [...constants_js_1.DEFAULT_ENABLED_FORMATS];
         }
@@ -1623,14 +1565,6 @@ var SourcePackage = (() => {
           connectionBrowsingMode = (0, constants_js_1.normalizeConnectionBrowsingMode)(rawBrowsingMode);
           if (storeAvailable) {
             writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CONNECTION_BROWSING_MODE, connectionBrowsingMode).catch(() => {
-            }));
-          }
-        }
-        const rawChapterCacheBuffer = (_b = data[constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER]) != null ? _b : data["mangadot_pref_chapter_cache_buffer"];
-        if (typeof rawChapterCacheBuffer === "string") {
-          chapterCacheBuffer = (0, constants_js_1.normalizeChapterCacheBuffer)(rawChapterCacheBuffer);
-          if (storeAvailable) {
-            writeTasks.push(ObjectStore.set(constants_js_1.PREF_KEYS.CHAPTER_CACHE_BUFFER, chapterCacheBuffer).catch(() => {
             }));
           }
         }
@@ -1689,7 +1623,7 @@ var SourcePackage = (() => {
             }));
           }
         }
-        const rawEnabledFormats = (_c = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _c : data["mangadot_pref_formats"];
+        const rawEnabledFormats = (_b = data[constants_js_1.PREF_KEYS.ENABLED_FORMATS]) != null ? _b : data["mangadot_pref_formats"];
         if (rawEnabledFormats !== void 0 && rawEnabledFormats !== null) {
           const parsedFormats = normalizeFormatsList(rawEnabledFormats);
           enabledFormats = parsedFormats.length > 0 ? parsedFormats : [...constants_js_1.DEFAULT_ENABLED_FORMATS];
@@ -1700,7 +1634,6 @@ var SourcePackage = (() => {
         }
         memoryPreferences = {
           connectionBrowsingMode,
-          chapterCacheBuffer,
           deduplicateChapters,
           scanlatorWhitelist,
           contentRatings,
@@ -1739,7 +1672,6 @@ var SourcePackage = (() => {
       var DEFAULT_SYNOPSIS_FALLBACK = "No synopsis available for this title.";
       var DETAIL_CACHE_TTL_MS = 1e4;
       var DETAIL_CACHE_MAX_ENTRIES = 10;
-      var PAGE_CACHE_MAX_ENTRIES = 32;
       var filterContextCacheStandard = /* @__PURE__ */ new WeakMap();
       var filterContextCacheNsfwOverride = /* @__PURE__ */ new WeakMap();
       function buildLowerSet(rawList) {
@@ -2175,10 +2107,8 @@ var SourcePackage = (() => {
         constructor() {
           __publicField(this, "client", new toolchain_1.NetworkClientBuilder().setRateLimit(constants_js_1.RATE_LIMIT_PER_SECOND, 1).build());
           __publicField(this, "detailCache", /* @__PURE__ */ new Map());
-          __publicField(this, "chapterPageCache", /* @__PURE__ */ new Map());
           __publicField(this, "unsubscribeInvalidation");
           this.unsubscribeInvalidation = (0, preferences_js_1.registerPreferencesInvalidationListener)(() => {
-            this.chapterPageCache.clear();
             this.detailCache.clear();
           });
         }
@@ -2681,25 +2611,12 @@ var SourcePackage = (() => {
           }));
         }
         /**
-         * Fetches ordered HTTPS chapter page URLs with bounded in-memory TTL caching.
+         * Fetches ordered HTTPS chapter page URLs fresh from MangaDotNet.
          */
-        async fetchChapterPages(contentId, chapterId) {
-          const cleanContentId = (contentId != null ? contentId : "").trim();
+        async fetchChapterPages(_contentId, chapterId) {
           const cleanChapterId = (chapterId != null ? chapterId : "").trim();
           if (!cleanChapterId) {
             throw new Error("Empty chapter identifier");
-          }
-          const cacheDurationMs = await (0, preferences_js_1.getChapterCacheBufferDurationMs)();
-          const cacheKey = `${cleanContentId}:${cleanChapterId}`;
-          const now = Date.now();
-          if (cacheDurationMs > 0) {
-            const cached = this.chapterPageCache.get(cacheKey);
-            if (cached && cached.expiresAt > now) {
-              return cached.pages.map((p) => ({ ...p }));
-            }
-            if (cached) {
-              this.chapterPageCache.delete(cacheKey);
-            }
           }
           const parsed = parseChapterId(cleanChapterId);
           let responseData;
@@ -2730,18 +2647,6 @@ var SourcePackage = (() => {
             if (resolved) {
               pages.push({ url: resolved });
             }
-          }
-          if (cacheDurationMs > 0 && pages.length > 0) {
-            if (this.chapterPageCache.size >= PAGE_CACHE_MAX_ENTRIES) {
-              const oldestKey = this.chapterPageCache.keys().next().value;
-              if (oldestKey !== void 0) {
-                this.chapterPageCache.delete(oldestKey);
-              }
-            }
-            this.chapterPageCache.set(cacheKey, {
-              pages: pages.map((p) => ({ ...p })),
-              expiresAt: now + cacheDurationMs
-            });
           }
           return pages;
         }
@@ -2930,7 +2835,7 @@ var SourcePackage = (() => {
       init_Buffer();
       init_process();
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getChapterCacheBufferDurationMs = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.parseTimestamp = exports.parseStringArrayField = exports.parseChapterId = exports.extractMangaId = void 0;
+      exports.Target = exports.invalidatePreferencesCache = exports.getConnectionBrowsingMode = exports.getImageHeadersForMode = exports.getApiHeadersForMode = exports.safeEncodeUrl = exports.resolveImageUrl = exports.parseTimestamp = exports.parseStringArrayField = exports.parseChapterId = exports.extractMangaId = void 0;
       var toolchain_1 = require_dist();
       var api_js_1 = require_api();
       var constants_js_1 = require_constants();
@@ -3051,7 +2956,6 @@ var SourcePackage = (() => {
           __publicField(this, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
           __publicField(this, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
           __publicField(this, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
-          __publicField(this, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
           __publicField(this, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
           this.api = api instanceof api_js_1.MangaDotApiClient ? api : new api_js_1.MangaDotApiClient();
         }
@@ -3238,7 +3142,6 @@ var SourcePackage = (() => {
       __publicField(_Target, "getImageHeadersForMode", constants_js_1.getImageHeadersForMode);
       __publicField(_Target, "getApiHeadersForMode", constants_js_1.getApiHeadersForMode);
       __publicField(_Target, "getConnectionBrowsingMode", preferences_js_1.getConnectionBrowsingMode);
-      __publicField(_Target, "getChapterCacheBufferDurationMs", preferences_js_1.getChapterCacheBufferDurationMs);
       __publicField(_Target, "invalidatePreferencesCache", preferences_js_1.invalidatePreferencesCache);
       var Target = _Target;
       exports.default = Target;
@@ -3271,9 +3174,6 @@ var SourcePackage = (() => {
         return constants_js_2.getImageHeadersForMode;
       } });
       var preferences_js_2 = require_preferences();
-      Object.defineProperty(exports, "getChapterCacheBufferDurationMs", { enumerable: true, get: function() {
-        return preferences_js_2.getChapterCacheBufferDurationMs;
-      } });
       Object.defineProperty(exports, "getConnectionBrowsingMode", { enumerable: true, get: function() {
         return preferences_js_2.getConnectionBrowsingMode;
       } });
@@ -3291,7 +3191,7 @@ var SourcePackage = (() => {
       var runtime = require_runtime();
       var sourceModule = require_org();
       var cls = runtime.resolveDefaultExport(sourceModule);
-      exports.SourceMetadata = { "id": "org.mangadot", "name": "MangaDotNet", "version": 1, "website": "https://mangadot.net", "rating": 0, "thumbnail": "https://mangadot.net/icon.png", "languages": ["en"] };
+      exports.SourceMetadata = { "id": "org.mangadot", "name": "MangaDotNet", "version": 1.1, "website": "https://mangadot.net", "rating": 0, "thumbnail": "https://mangadot.net/icon.png", "languages": ["en"] };
       exports.SourceConfiguration = null;
       exports.bootstrap = function bootstrap() {
         var args = null;

@@ -21,8 +21,6 @@ export type ConnectionBrowsingMode =
   | "standard_native"
   | "strict_browser";
 
-export type ChapterCacheBufferOption = "off" | "5m" | "15m";
-
 export type MangaDotContentRating =
   | "safe"
   | "suggestive"
@@ -164,7 +162,6 @@ export interface MangaDotChapterImagesResponse {
 
 export interface MangaDotUserPreferences {
   connectionBrowsingMode: ConnectionBrowsingMode;
-  chapterCacheBuffer: ChapterCacheBufferOption;
   deduplicateChapters: boolean;
   scanlatorWhitelist: string[];
   contentRatings: string[];
