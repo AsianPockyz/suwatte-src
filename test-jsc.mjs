@@ -3061,7 +3061,7 @@ assert.equal(imManifest.minSupportedAppVersion, undefined);
 const wcManifest = sourcesCatalog.sources.find((s) => s.id === "org.weebcentral");
 assert.ok(wcManifest, "org.weebcentral manifest entry must exist in dist/sources.json");
 assert.equal(wcManifest.name, "Weeb Central");
-assert.equal(wcManifest.version, 1.0);
+assert.equal(wcManifest.version, 1.1);
 assert.equal(wcManifest.thumbnail, "weebcentral.png");
 assert.equal(wcManifest.variantId, "org.weebcentral");
 assert.equal(wcManifest.environment, "jsc");
@@ -3080,9 +3080,9 @@ assert.equal(mdManifest.minSupportedAppVersion, undefined);
 console.log("PASS: dist/sources.json contains valid manifest entries for moe.atsu, org.imhentai, org.novelfull, org.weebcentral, and org.mangadot.");
 
 // =========================================================================
-// 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.0)
+// 7. Isolated JavaScriptCore Test Suite for WeebCentral (org.weebcentral v1.1)
 // =========================================================================
-console.log("\n=== Isolated JavaScriptCore Sandbox Test: WeebCentral (Version 1.0) ===");
+console.log("\n=== Isolated JavaScriptCore Sandbox Test: WeebCentral (Version 1.1) ===");
 
 const wcSttPath = path.resolve("./dist/sources/org.weebcentral.stt");
 assert.ok(fs.existsSync(wcSttPath), `Bundle file not found at ${wcSttPath}`);
@@ -3096,59 +3096,86 @@ let wcObjectStoreQueryCount = 0;
 let wcLastRequestedUrl = "";
 let wcLastRequestHeaders = null;
 let wcChapterImagesFetchCount = 0;
+let wcFailLatestOnce = false;
+const wcRecordedUrls = [];
 
 const wcSampleHotHtml = `
-<section>
-  <article>
-    <a href="/series/01J76XY9000000000000000001/Sakamoto-Days">
-      <picture>
-        <source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" />
-        <img src="https://temp.compsci88.com/cover/fallback/01J76XY9000000000000000001.jpg" alt="Sakamoto Days cover" />
-      </picture>
-      <div class="truncate">Sakamoto Days</div>
-    </a>
-    <a href="/chapters/01J76CH0000000000000000100"><span>Chapter 190</span></a>
-    <span>Manga</span>
-  </article>
-  <article>
-    <a href="/series/01J76XY9000000000000000002/Solo-Leveling-Ragnarok">
-      <img src="/uploads/slr.webp" alt="Solo Leveling: Ragnarok cover" />
-      <div class="truncate">Solo Leveling: Ragnarok</div>
-    </a>
-    <span>Chapter 35</span>
-    <span>Manhwa</span>
-  </article>
-</section>
+<html>
+  <head><title>Hot Updates</title></head>
+  <body>
+    <script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=12345';</script>
+    <section>
+      <article class="hidden md:block tooltip" data-tip="Sakamoto Days">
+        <a href="/chapters/01J76CH0000000000000000100">
+          <div class="truncate text-white">Sakamoto Days</div>
+          <div class="truncate text-white">Chapter 190</div>
+        </a>
+      </article>
+      <article class="flex gap-4 md:hidden tooltip" data-tip="Sakamoto Days">
+        <a href="/series/01J76XY9000000000000000001/Sakamoto-Days">
+          <picture>
+            <source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" />
+            <img src="https://temp.compsci88.com/cover/fallback/01J76XY9000000000000000001.jpg" alt="Sakamoto Days cover" />
+          </picture>
+        </a>
+        <a href="/chapters/01J76CH0000000000000000100">
+          <div class="truncate font-semibold text-lg">Sakamoto Days</div>
+          <div><span>Chapter 190</span></div>
+          <div><time datetime="2026-12-12T17:34:55.259Z">2026-12-12T17:34:55.259Z</time></div>
+        </a>
+      </article>
+      <article>
+        <a href="/series/01J76XY9000000000000000002/Solo-Leveling-Ragnarok">
+          <img src="/uploads/slr.webp" alt="Solo Leveling: Ragnarok cover" />
+          <div class="truncate">Solo Leveling: Ragnarok</div>
+        </a>
+        <span>Chapter 35</span>
+        <span>Manhwa</span>
+      </article>
+    </section>
+  </body>
+</html>
 `;
 
 const wcSampleLatestHtml = `
 <section>
-  <article>
+  <article data-tip="Kagurabachi">
     <a href="/series/01J76XY9000000000000000003/Kagurabachi">
       <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000003.webp" alt="Kagurabachi cover" />
-      <div class="truncate">Kagurabachi</div>
     </a>
-    <a href="/chapters/01J76CH0000000000000000200"><span>Chapter 62</span></a>
-    <span>Manga</span>
+    <a href="/chapters/01J76CH0000000000000000200">
+      <div class="truncate font-semibold text-lg">Kagurabachi</div>
+      <div><span>Chapter 62</span></div>
+      <div><time datetime="2026-12-12T21:50:28.068Z">2026-12-12T21:50:28.068Z</time></div>
+    </a>
   </article>
-  <a href="/latest-updates/2">Next</a>
+  <button hx-get="https://weebcentral.com/latest-updates/2">View More...</button>
 </section>
 `;
 
 const wcSampleSearchHtml = `
 <section>
-  <article>
-    <a href="/series/01J76XY9000000000000000001/Sakamoto-Days">
-      <picture><source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" /></picture>
-      <div class="text-ellipsis">Sakamoto Days</div>
-    </a>
-    <span>Manga</span>
-    <span>Ongoing</span>
-    <span>2020</span>
-    <a href="/search?included_tag=Action">Action</a>
-    <a href="/search?included_tag=Comedy">Comedy</a>
+  <article class="bg-base-300 flex gap-4 p-4">
+    <section>
+      <a href="https://weebcentral.com/series/01J76XY9000000000000000001/Sakamoto-Days">
+        <article class="hidden lg:block">
+          <picture><source srcset="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" /></picture>
+        </article>
+        <article class="lg:hidden relative">
+          <div class="font-semibold py-1">Official</div>
+          <div class="text-ellipsis truncate">Sakamoto Days</div>
+        </article>
+      </a>
+    </section>
+    <section>
+      <div><span class="tooltip"><a href="https://weebcentral.com/series/01J76XY9000000000000000001/Sakamoto-Days" class="line-clamp-1">Sakamoto Days</a></span></div>
+      <div><strong>Year:</strong> <span>2020</span></div>
+      <div><strong>Status:</strong> <span>Ongoing</span></div>
+      <div><strong>Type:</strong> <span>Manga</span></div>
+      <div><strong>Tag(s): </strong> <span>Action,</span> <span>Comedy</span></div>
+    </section>
   </article>
-  <article>
+  <article class="bg-base-300 flex gap-4 p-4">
     <a href="/series/01J76XY9000000000000000004/Adult-Series">
       <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000004.webp" />
       <div class="text-ellipsis">Mature Anthology</div>
@@ -3156,9 +3183,9 @@ const wcSampleSearchHtml = `
     <span>Manga</span>
     <span>Complete</span>
     <span>2021</span>
-    <a href="/search?included_tag=Adult">Adult</a>
+    <div><strong>Tag(s): </strong> <span>Adult</span></div>
   </article>
-  <article>
+  <article class="bg-base-300 flex gap-4 p-4">
     <a href="/series/01J76XY9000000000000000005/Horror-Manhwa">
       <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000005.webp" />
       <div class="text-ellipsis">Nightmare Tower</div>
@@ -3166,9 +3193,9 @@ const wcSampleSearchHtml = `
     <span>Manhwa</span>
     <span>Ongoing</span>
     <span>2023</span>
-    <a href="/search?included_tag=Horror">Horror</a>
+    <div><strong>Tag(s): </strong> <span>Horror</span></div>
   </article>
-  <article>
+  <article class="bg-base-300 flex gap-4 p-4">
     <a href="/series/01J76XY9000000000000000006/OEL-Comic">
       <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000006.webp" />
       <div class="text-ellipsis">TBATE</div>
@@ -3185,6 +3212,7 @@ const wcSampleSearchHtml = `
 const wcSampleSeriesHtml = `
 <html>
   <body>
+    <script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=67890';</script>
     <section>
       <h1>Sakamoto Days</h1>
       <img src="https://temp.compsci88.com/cover/normal/01J76XY9000000000000000001.webp" alt="Sakamoto Days cover" />
@@ -3245,6 +3273,7 @@ class MockWcNetworkClient {
 
   async get(url, config = {}) {
     wcLastRequestedUrl = url;
+    wcRecordedUrls.push(url);
     wcLastRequestHeaders = config?.headers ? { ...config.headers } : null;
 
     if (url.includes("/chapters/ch-cf-403/images")) {
@@ -3283,11 +3312,33 @@ class MockWcNetworkClient {
         data: wcSampleHotHtml,
       };
     }
-    if (url.includes("/latest-updates")) {
+    if (url.includes("/latest-updates/999")) {
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        data: " ",
+      };
+    }
+    if (url.includes("/latest-updates/")) {
+      if (wcFailLatestOnce) {
+        wcFailLatestOnce = false;
+        return {
+          status: 500,
+          headers: {},
+          data: "Upstream error",
+        };
+      }
       return {
         status: 200,
         headers: { "content-type": "text/html" },
         data: wcSampleLatestHtml,
+      };
+    }
+    if (url.endsWith("/latest-updates")) {
+      return {
+        status: 307,
+        headers: { location: "/404" },
+        data: "",
       };
     }
     if (url.includes("/search/data")) {
@@ -3378,14 +3429,14 @@ const wcMeta = WcSourcePackage.SourceMetadata;
 SourceInfoSchema.parse(wcMeta);
 assert.equal(wcMeta.id, "org.weebcentral");
 assert.equal(wcMeta.name, "Weeb Central");
-assert.equal(wcMeta.version, 1.0);
+assert.equal(wcMeta.version, 1.1);
 assert.equal(wcMeta.website, "https://weebcentral.com");
 assert.equal(wcMeta.rating, 0);
 assert.equal(wcMeta.minSupportedAppVersion, undefined);
 
 const wcRunner = WcSourcePackage.bootstrap();
 assert.ok(wcRunner, "WeebCentral bootstrap() must return a runner");
-assert.equal(wcRunner.info.version, 1.0);
+assert.equal(wcRunner.info.version, 1.1);
 assert.equal(
   wcRunner.getChapterText,
   undefined,
@@ -3440,21 +3491,66 @@ await wcRunner.onFormSubmitted("settings", {
 // Home page & Custom Feeds
 const wcHome = await wcRunner.getHomePage();
 HomePageSchema.parse(wcHome);
+wcRecordedUrls.length = 0;
 const wcHomePageRes = await wcRunner.getItemPage("home", 1);
 ItemPageResponseSchema.parse(wcHomePageRes);
-assert.equal(wcHomePageRes.sections.length, 3);
+assert.equal(wcHomePageRes.sections.length, 5);
 assert.equal(wcHomePageRes.sections[0].id, "hot_updates");
+assert.equal(wcHomePageRes.sections[0].style, 8);
+assert.equal(wcHomePageRes.sections[0].items[0].title, "Sakamoto Days");
+assert.equal(wcHomePageRes.sections[0].items[0].subtitle, "Chapter 190");
 assert.equal(wcHomePageRes.sections[1].id, "latest_updates");
-assert.equal(wcHomePageRes.sections[2].id, "popular");
+assert.equal(wcHomePageRes.sections[1].items[0].title, "Kagurabachi");
+assert.equal(wcHomePageRes.sections[1].items[0].subtitle, "Chapter 62");
+assert.equal(wcHomePageRes.sections[2].id, "most_subscribed");
+assert.equal(wcHomePageRes.sections[2].items[0].title, "Sakamoto Days");
+assert.equal(wcHomePageRes.sections[3].id, "popular");
+assert.equal(wcHomePageRes.sections[4].id, "recently_added");
 assert.equal(
   wcHomePageRes.sections[0].items[1].coverImage,
   "https://weebcentral.com/uploads/slr.webp"
 );
+assert.ok(
+  wcRecordedUrls.some((u) => u.endsWith("/latest-updates/1")),
+  "Latest Updates page 1 must request /latest-updates/1"
+);
+
+// Partial failure tolerance on Discover page
+wcFailLatestOnce = true;
+const wcDegradedHome = await wcRunner.getItemPage("home", 1);
+ItemPageResponseSchema.parse(wcDegradedHome);
+assert.equal(wcDegradedHome.sections.length, 4);
+assert.ok(!wcDegradedHome.sections.some((s) => s.id === "latest_updates"));
 
 const wcFeeds = await wcRunner.getCustomFeeds();
-assert.ok(wcFeeds.length >= 5);
+assert.equal(wcFeeds.length, 6);
+assert.deepEqual(
+  Array.from(wcFeeds, (f) => f.id),
+  [
+    "discover",
+    "hot_updates",
+    "latest_updates",
+    "popular",
+    "recently_added",
+    "most_subscribed",
+  ]
+);
 for (const feed of wcFeeds) {
   SourceFeedSchema.parse(feed);
+}
+
+for (const feedKey of [
+  "hot_updates",
+  "latest_updates",
+  "latest",
+  "popular",
+  "recently_added",
+  "most_subscribed",
+  "subscribers",
+]) {
+  const feedPage = await wcRunner.getItemList({ key: feedKey }, 1);
+  PagedItemListSchema.parse(feedPage);
+  assert.ok(feedPage.items.length > 0, `Feed ${feedKey} must return items`);
 }
 
 const wcLatestPage2 = await wcRunner.getItemList(
@@ -3463,6 +3559,14 @@ const wcLatestPage2 = await wcRunner.getItemList(
 );
 PagedItemListSchema.parse(wcLatestPage2);
 assert.ok(wcLastRequestedUrl.includes("/latest-updates/2"));
+
+const wcLatestPastEnd = await wcRunner.getItemList(
+  { key: "latest_updates" },
+  999
+);
+assert.equal(Array.isArray(wcLatestPastEnd.items), true);
+assert.equal(wcLatestPastEnd.items.length, 0);
+assert.equal(wcLatestPastEnd.isLastPage, true);
 
 // Filters, Sorting & O(1) Preference Filtering
 const wcFilters = await wcRunner.getSearchFilters();
@@ -3605,7 +3709,7 @@ assert.equal(
   "Preferences must remain memoized across requests without re-reading ObjectStore"
 );
 
-console.log("PASS: WeebCentral (org.weebcentral v1.0) verified in isolated JSC VM.");
+console.log("PASS: WeebCentral (org.weebcentral v1.1) verified in isolated JSC VM.");
 
 // =========================================================================
 // 8. Isolated JavaScriptCore Test Suite for MangaDotNet (org.mangadot v1.0)

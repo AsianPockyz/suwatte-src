@@ -103,6 +103,7 @@ export interface WeebCentralExploreParams {
     | "latest_updates"
     | "popular"
     | "recently_added"
+    | "most_subscribed"
     | "subscribers"
     | string;
 }

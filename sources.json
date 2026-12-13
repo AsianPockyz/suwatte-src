@@ -1,6 +1,6 @@
 {
   "catalogVersion": 2,
-  "generatedAt": "2026-12-12T20:39:57.645Z",
+  "generatedAt": "2026-12-12T23:54:57.111Z",
   "listName": "Atsumaru Source",
   "sources": [
     {
@@ -72,7 +72,7 @@
     {
       "id": "org.weebcentral",
       "name": "Weeb Central",
-      "version": 1,
+      "version": 1.1,
       "website": "https://weebcentral.com",
       "rating": 0,
       "thumbnail": "weebcentral.png",

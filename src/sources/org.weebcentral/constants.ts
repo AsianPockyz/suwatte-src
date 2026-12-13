@@ -5,7 +5,7 @@ import type {
 
 export const SOURCE_ID = "org.weebcentral";
 export const SOURCE_NAME = "Weeb Central";
-export const SOURCE_VERSION = 1.0;
+export const SOURCE_VERSION = 1.1;
 
 export const BASE_URL = "https://weebcentral.com";
 export const REFERER_URL = "https://weebcentral.com/";

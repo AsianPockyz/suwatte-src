@@ -177,17 +177,38 @@ export function isSeriesAllowedWithContext(
   return true;
 }
 
-const CHALLENGE_BODY_MARKERS = [
+const BLOCKED_STATUS_CHALLENGE_MARKERS = [
   "cf-browser-verification",
   "/cdn-cgi/challenge-platform/",
   "Just a moment...",
   "Attention Required! | Cloudflare",
 ] as const;
 
-function hasChallengeMarkers(body: unknown): boolean {
+const INTERSTITIAL_200_MARKERS = [
+  "cf-browser-verification",
+  "<title>Just a moment...</title>",
+  "<title>Attention Required! | Cloudflare</title>",
+  "window._cf_chl_opt",
+  'id="challenge-running"',
+  'id="challenge-form"',
+] as const;
+
+function hasBlockedStatusMarkers(body: unknown): boolean {
   return (
     typeof body === "string" &&
-    CHALLENGE_BODY_MARKERS.some((marker) => body.includes(marker))
+    BLOCKED_STATUS_CHALLENGE_MARKERS.some((marker) => body.includes(marker))
+  );
+}
+
+function isInterstitialChallengeHtml(body: unknown): boolean {
+  if (typeof body !== "string") return false;
+  if (INTERSTITIAL_200_MARKERS.some((marker) => body.includes(marker))) {
+    return true;
+  }
+  return (
+    body.trim().length < 4096 &&
+    (body.includes("Just a moment...") ||
+      body.includes("Attention Required! | Cloudflare"))
   );
 }
 
@@ -219,7 +240,7 @@ function isCloudflareBlocked(response: NetworkResponse): boolean {
   }
   return (
     (response.status === 403 || response.status === 503) &&
-    hasChallengeMarkers(response.data)
+    hasBlockedStatusMarkers(response.data)
   );
 }
 
@@ -231,7 +252,7 @@ function isCloudflareErrorMessage(message: string): boolean {
   return (
     lower.includes("cloudflare") ||
     lower.includes("cf-mitigated") ||
-    hasChallengeMarkers(message) ||
+    hasBlockedStatusMarkers(message) ||
     CLOUDFLARE_HTTP_STATUS_REGEX.test(message)
   );
 }
@@ -604,7 +625,9 @@ export function parseSearchResultsHtml(
   const items: WeebCentralSeriesSummary[] = [];
   const seenIds = new Set<string>();
 
-  const articles = $("article");
+  const outerArticles = $("article.bg-base-300");
+  const articles = outerArticles.length > 0 ? outerArticles : $("article");
+
   for (let i = 0; i < articles.length; i++) {
     const article = $(articles[i]!);
     const links = article.find('a[href*="/series/"]');
@@ -613,6 +636,21 @@ export function parseSearchResultsHtml(
     let seriesRef: { id: string; slug?: string } | null = null;
     let title = "";
 
+    const desktopTitleLink = article
+      .find('a.line-clamp-1[href*="/series/"]')
+      .first();
+    if (desktopTitleLink.length > 0) {
+      const desktopTitle = cleanWhitespace(desktopTitleLink.text());
+      const desktopLower = desktopTitle.toLowerCase();
+      if (
+        desktopTitle &&
+        desktopLower !== "official" &&
+        desktopLower !== "bookmark"
+      ) {
+        title = desktopTitle;
+      }
+    }
+
     for (let j = 0; j < links.length; j++) {
       const link = $(links[j]!);
       const href = link.attr("href") || "";
@@ -620,19 +658,28 @@ export function parseSearchResultsHtml(
       if (ref && !seriesRef) {
         seriesRef = ref;
       }
-      const ellipsisText = cleanWhitespace(
-        link.find(".text-ellipsis, .line-clamp-1, .font-semibold").first().text()
-      );
-      if (ellipsisText && !title) {
-        title = ellipsisText;
-      } else if (!title) {
-        const directText = cleanWhitespace(link.text());
+      if (!title) {
+        const ellipsisText = cleanWhitespace(
+          link.find(".text-ellipsis, .line-clamp-1").first().text()
+        );
+        const ellipsisLower = ellipsisText.toLowerCase();
         if (
-          directText &&
-          directText.length > 1 &&
-          directText.toLowerCase() !== "bookmark"
+          ellipsisText &&
+          ellipsisLower !== "official" &&
+          ellipsisLower !== "bookmark"
         ) {
-          title = directText;
+          title = ellipsisText;
+        } else if (link.find("article, picture, img").length === 0) {
+          const directText = cleanWhitespace(link.text());
+          const directLower = directText.toLowerCase();
+          if (
+            directText &&
+            directText.length > 1 &&
+            directLower !== "official" &&
+            directLower !== "bookmark"
+          ) {
+            title = directText;
+          }
         }
       }
     }
@@ -642,11 +689,16 @@ export function parseSearchResultsHtml(
     if (!title) {
       const heading = cleanWhitespace(
         article
-          .find(".text-ellipsis, .line-clamp-1, .font-semibold, h2, h3")
+          .find(".text-ellipsis, .line-clamp-1, h2, h3")
           .first()
           .text()
       );
-      if (heading) {
+      const headingLower = heading.toLowerCase();
+      if (
+        heading &&
+        headingLower !== "official" &&
+        headingLower !== "bookmark"
+      ) {
         title = heading;
       }
     }
@@ -668,7 +720,20 @@ export function parseSearchResultsHtml(
     let status: string | undefined;
     let year: number | undefined;
     const tags: string[] = [];
+    const seenTags = new Set<string>();
     let isAdult = false;
+
+    const addTag = (rawTag: string): void => {
+      const cleanedTag = rawTag.replace(/,+$/, "").trim();
+      if (!cleanedTag) return;
+      const lowerTag = cleanedTag.toLowerCase();
+      if (seenTags.has(lowerTag)) return;
+      seenTags.add(lowerTag);
+      tags.push(cleanedTag);
+      if (ADULT_TAGS_SET.has(lowerTag)) {
+        isAdult = true;
+      }
+    };
 
     const metaTokens = article.find("span, div, a");
     for (let k = 0; k < metaTokens.length; k++) {
@@ -678,10 +743,7 @@ export function parseSearchResultsHtml(
       if (!rawText || rawText.length > 48) continue;
 
       if (href.includes("included_tag=")) {
-        tags.push(rawText);
-        if (ADULT_TAGS_SET.has(rawText.toLowerCase())) {
-          isAdult = true;
-        }
+        addTag(rawText);
         continue;
       }
 
@@ -708,6 +770,17 @@ export function parseSearchResultsHtml(
       }
     }
 
+    const metaRows = article.find("div");
+    for (let r = 0; r < metaRows.length; r++) {
+      const row = $(metaRows[r]!);
+      const label = cleanWhitespace(row.find("strong").first().text()).toLowerCase();
+      if (!label.startsWith("tag")) continue;
+      const tagSpans = row.find("span");
+      for (let t = 0; t < tagSpans.length; t++) {
+        addTag(cleanWhitespace($(tagSpans[t]!).text()));
+      }
+    }
+
     seenIds.add(seriesRef.id);
     items.push({
       id: seriesRef.id,
@@ -730,7 +803,7 @@ export function parseSearchResultsHtml(
 }
 
 /**
- * Parses HTML from `/hot-updates`, `/latest-updates`, or `/latest-updates/{page}`.
+ * Parses HTML from `/hot-updates` or `/latest-updates/{page}`.
  */
 export function parseUpdatesHtml(html: string): {
   items: WeebCentralSeriesSummary[];
@@ -769,12 +842,20 @@ export function parseUpdatesHtml(html: string): {
     if (!title) {
       const fallbackText = cleanWhitespace(
         article
-          .find(".truncate, .font-semibold, .line-clamp-1, div.text-lg, h2, h3")
+          .find(
+            ".truncate.font-semibold, .truncate, .font-semibold, .line-clamp-1, div.text-lg, h2, h3"
+          )
           .first()
           .text()
       );
       if (fallbackText) {
         title = fallbackText;
+      }
+    }
+    if (!title) {
+      const dataTip = cleanWhitespace(article.attr("data-tip") || "");
+      if (dataTip) {
+        title = dataTip;
       }
     }
     if (!title) {
@@ -794,9 +875,39 @@ export function parseUpdatesHtml(html: string): {
     let latestChapter: string | undefined;
     const chLink = article.find('a[href*="/chapters/"]').first();
     if (chLink.length > 0) {
-      const chText = cleanWhitespace(chLink.text());
-      if (chText) {
-        latestChapter = chText;
+      const chSpans = chLink.find("span");
+      let firstValidSpan = "";
+      for (let s = 0; s < chSpans.length; s++) {
+        const span = $(chSpans[s]!);
+        if (span.find("time").length > 0) continue;
+        const txt = cleanWhitespace(span.text());
+        if (
+          !txt ||
+          txt.toLowerCase() === title.toLowerCase() ||
+          /^\d{4}-\d{2}-\d{2}/.test(txt)
+        ) {
+          continue;
+        }
+        if (
+          /(?:chapter|ch\.?|ep\.?|episode|vol\.?|extra|side|prologue|special|oneshot|#|\d)/i.test(
+            txt
+          )
+        ) {
+          latestChapter = txt;
+          break;
+        }
+        if (!firstValidSpan) {
+          firstValidSpan = txt;
+        }
+      }
+      if (!latestChapter && firstValidSpan) {
+        latestChapter = firstValidSpan;
+      }
+      if (!latestChapter && chLink.find("div, time").length === 0) {
+        const chText = cleanWhitespace(chLink.text());
+        if (chText && chText.toLowerCase() !== title.toLowerCase()) {
+          latestChapter = chText;
+        }
       }
     }
     if (!latestChapter) {
@@ -834,7 +945,7 @@ export function parseUpdatesHtml(html: string): {
   }
 
   const nextControl = $(
-    'a[href*="/latest-updates/"], button[hx-get*="/latest-updates/"], button:contains("View More")'
+    'a[href*="/latest-updates/"], button[hx-get*="/latest-updates/"], [hx-get*="/latest-updates/"], button[hx-get*="offset="], a[hx-get*="offset="], button:contains("View More")'
   );
   const hasNextPage = nextControl.length > 0;
 
@@ -1404,7 +1515,11 @@ export class WeebCentralApiClient {
     this.pageCache.clear();
   }
 
-  private async getHtml(url: string, isHtmx = false): Promise<string> {
+  private async getHtml(
+    url: string,
+    isHtmx = false,
+    allowEmpty = false
+  ): Promise<string> {
     const mode = await getConnectionBrowsingMode();
     const headers: Record<string, string> = getPageHeadersForMode(mode);
     if (isHtmx) {
@@ -1445,10 +1560,13 @@ export class WeebCentralApiClient {
     }
 
     if (typeof response.data !== "string" || response.data.trim().length === 0) {
+      if (allowEmpty) {
+        return "";
+      }
       throw new Error(`Empty HTML response from ${url}`);
     }
 
-    if (hasChallengeMarkers(response.data)) {
+    if (isInterstitialChallengeHtml(response.data)) {
       throw new CloudflareError(CLOUDFLARE_FALLBACK_URL);
     }
 
@@ -1478,24 +1596,32 @@ export class WeebCentralApiClient {
     preloadedPrefs?: WeebCentralUserPreferences
   ): Promise<PagedItemList> {
     const prefs = preloadedPrefs ?? (await getUserPreferences());
-    if (page > 1) {
+    const safePage = Math.max(1, page);
+    if (safePage > 1) {
+      return {
+        items: [],
+        isLastPage: true,
+      };
+    }
+
+    const html = await this.getHtml(HOT_UPDATES_ENDPOINT, false);
+    const parsed = parseUpdatesHtml(html);
+    if (parsed.items.length === 0) {
       return this.fetchExplore(
         {
-          mode: "popular",
+          mode: "explore",
           sortBy: "Popularity",
           sortAscending: false,
-          page,
+          page: 1,
         },
         prefs
       );
     }
 
-    const html = await this.getHtml(HOT_UPDATES_ENDPOINT, false);
-    const parsed = parseUpdatesHtml(html);
     const items = this.filterAndMapSummaries(parsed.items, prefs);
     return {
       items,
-      isLastPage: !parsed.hasNextPage,
+      isLastPage: !parsed.hasNextPage || parsed.items.length === 0,
     };
   }
 
@@ -1504,20 +1630,25 @@ export class WeebCentralApiClient {
     preloadedPrefs?: WeebCentralUserPreferences
   ): Promise<PagedItemList> {
     const prefs = preloadedPrefs ?? (await getUserPreferences());
-    const url =
-      page > 1
-        ? `${LATEST_UPDATES_ENDPOINT}/${page}`
-        : LATEST_UPDATES_ENDPOINT;
+    const safePage = Math.max(1, page);
+    const url = `${LATEST_UPDATES_ENDPOINT}/${safePage}`;
 
-    const html = await this.getHtml(url, page > 1);
+    const html = await this.getHtml(url, true, safePage > 1);
+    if (!html.trim()) {
+      return {
+        items: [],
+        isLastPage: true,
+      };
+    }
+
     const parsed = parseUpdatesHtml(html);
-    if (parsed.items.length === 0 && page === 1) {
+    if (parsed.items.length === 0 && safePage === 1) {
       return this.fetchExplore(
         {
-          mode: "latest_updates",
+          mode: "explore",
           sortBy: "Latest Updates",
           sortAscending: false,
-          page,
+          page: 1,
         },
         prefs
       );
@@ -1526,7 +1657,7 @@ export class WeebCentralApiClient {
     const items = this.filterAndMapSummaries(parsed.items, prefs);
     return {
       items,
-      isLastPage: parsed.items.length === 0 && !parsed.hasNextPage,
+      isLastPage: !parsed.hasNextPage || parsed.items.length === 0,
     };
   }
 
@@ -1543,7 +1674,11 @@ export class WeebCentralApiClient {
       !params.query &&
       !params.format &&
       !params.status &&
-      !params.tags
+      !params.tags &&
+      !params.official &&
+      !params.anime &&
+      (!params.adult || params.adult === "Any") &&
+      !params.sortBy
     ) {
       return this.fetchHotUpdates(page, prefs);
     }
@@ -1553,13 +1688,25 @@ export class WeebCentralApiClient {
       !params.query &&
       !params.format &&
       !params.status &&
-      !params.tags
+      !params.tags &&
+      !params.official &&
+      !params.anime &&
+      (!params.adult || params.adult === "Any") &&
+      (!params.sortBy || params.sortBy === "Latest Updates") &&
+      params.sortAscending !== true
     ) {
       return this.fetchLatestUpdates(page, prefs);
     }
 
     const url = buildSearchDataUrl(params, prefs);
-    const html = await this.getHtml(url, true);
+    const html = await this.getHtml(url, true, page > 1);
+    if (!html.trim()) {
+      return {
+        items: [],
+        isLastPage: true,
+      };
+    }
+
     const parsed = parseSearchResultsHtml(html, limit);
 
     const adultOverride =
@@ -1584,7 +1731,7 @@ export class WeebCentralApiClient {
 
     return {
       items,
-      isLastPage: !parsed.hasNextPage,
+      isLastPage: !parsed.hasNextPage || parsed.items.length === 0,
     };
   }
 

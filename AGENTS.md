@@ -41,7 +41,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 | `org.imhentai` | IMHentai | `2` (`2.0`) | `2` | `imhentai.png` | `node test-qa-imhentai.mjs` |
 | `org.mangadot` | MangaDotNet | `1` (`1.0`) | `0` | `mangadot.png` | `node test-jsc.mjs` |
 | `org.novelfull` | NovelFull | `2` (`2.0`) | `0` | `novelfull.png` | `node test-qa-novelfull.mjs` |
-| `org.weebcentral` | Weeb Central | `1` (`1.0`) | `0` | `weebcentral.png` | `node test-jsc.mjs` |
+| `org.weebcentral` | Weeb Central | `1.1` | `0` | `weebcentral.png` | `node test-jsc.mjs` |
 
 ### IMHentai (`org.imhentai`) Notes & Architecture (v2.0)
 

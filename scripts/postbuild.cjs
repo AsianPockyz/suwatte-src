@@ -105,7 +105,7 @@ if (fs.existsSync(sourcesJsonPath)) {
       } else if (sourceKey === "org.weebcentral") {
         cleanSource.id = "org.weebcentral";
         cleanSource.name = "Weeb Central";
-        cleanSource.version = 1.0;
+        cleanSource.version = 1.1;
         cleanSource.website = "https://weebcentral.com";
         cleanSource.rating = 0;
         cleanSource.thumbnail = "weebcentral.png";

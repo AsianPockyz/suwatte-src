@@ -76,7 +76,9 @@ import type {
 const HOME_SECTION_KEYS = {
   HOT_UPDATES: "hot_updates",
   LATEST_UPDATES: "latest_updates",
+  MOST_SUBSCRIBED: "most_subscribed",
   POPULAR: "popular",
+  RECENTLY_ADDED: "recently_added",
 } as const;
 
 const DIRECTORY_FEED_KEYS = {
@@ -85,7 +87,7 @@ const DIRECTORY_FEED_KEYS = {
   LATEST_UPDATES: "latest_updates",
   POPULAR: "popular",
   RECENTLY_ADDED: "recently_added",
-  SUBSCRIBERS: "subscribers",
+  MOST_SUBSCRIBED: "most_subscribed",
 } as const;
 
 const STATIC_CONFIGURATION: WeebCentralSourceConfiguration = Object.freeze({
@@ -102,9 +104,17 @@ const LATEST_UPDATES_DESTINATION = ItemListDestination(
   { key: DIRECTORY_FEED_KEYS.LATEST_UPDATES },
   "Latest Updates"
 );
+const MOST_SUBSCRIBED_DESTINATION = ItemListDestination(
+  { key: DIRECTORY_FEED_KEYS.MOST_SUBSCRIBED },
+  "Most Subscribed"
+);
 const POPULAR_DESTINATION = ItemListDestination(
   { key: DIRECTORY_FEED_KEYS.POPULAR },
   "Popular Series"
+);
+const RECENTLY_ADDED_DESTINATION = ItemListDestination(
+  { key: DIRECTORY_FEED_KEYS.RECENTLY_ADDED },
+  "Recently Added"
 );
 
 const STATIC_CUSTOM_FEEDS: SourceFeed[] = [
@@ -152,11 +162,11 @@ const STATIC_CUSTOM_FEEDS: SourceFeed[] = [
     },
   },
   {
-    id: DIRECTORY_FEED_KEYS.SUBSCRIBERS,
+    id: DIRECTORY_FEED_KEYS.MOST_SUBSCRIBED,
     title: "Most Subscribed",
     content: {
       list: {
-        key: DIRECTORY_FEED_KEYS.SUBSCRIBERS,
+        key: DIRECTORY_FEED_KEYS.MOST_SUBSCRIBED,
       },
     },
   },
@@ -182,6 +192,9 @@ const FEED_EXPLORE_CONFIG: Readonly<Record<string, FeedDefaultConfig>> = {
   [DIRECTORY_FEED_KEYS.LATEST_UPDATES]: {
     mode: "latest_updates",
   },
+  latest: {
+    mode: "latest_updates",
+  },
   [DIRECTORY_FEED_KEYS.POPULAR]: {
     mode: "popular",
     defaultSortBy: "Popularity",
@@ -192,12 +205,43 @@ const FEED_EXPLORE_CONFIG: Readonly<Record<string, FeedDefaultConfig>> = {
     defaultSortBy: "Recently Added",
     defaultSortAscending: false,
   },
-  [DIRECTORY_FEED_KEYS.SUBSCRIBERS]: {
-    mode: "subscribers",
+  [DIRECTORY_FEED_KEYS.MOST_SUBSCRIBED]: {
+    mode: "most_subscribed",
+    defaultSortBy: "Subscribers",
+    defaultSortAscending: false,
+  },
+  subscribers: {
+    mode: "most_subscribed",
     defaultSortBy: "Subscribers",
     defaultSortAscending: false,
   },
 };
+
+function sanitizeShelfItems(items: readonly Item[], maxItems = 24): Item[] {
+  const sanitized: Item[] = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item || typeof item.id !== "string" || typeof item.title !== "string") {
+      continue;
+    }
+    const cleanId = item.id.trim();
+    const cleanTitle = item.title.trim();
+    const cover = typeof item.coverImage === "string" ? item.coverImage.trim() : "";
+    if (!cleanId || !cleanTitle || !cover.startsWith("https://")) {
+      continue;
+    }
+    if (seenIds.has(cleanId)) {
+      continue;
+    }
+    seenIds.add(cleanId);
+    sanitized.push(item);
+    if (sanitized.length >= maxItems) {
+      break;
+    }
+  }
+  return sanitized;
+}
 
 export default class Target
   implements
@@ -284,37 +328,49 @@ export default class Target
 
     const prefs = await getUserPreferences();
 
-    let firstCfError: unknown = null;
-    const captureShelf = async (
-      work: Promise<PagedItemList>
-    ): Promise<Item[]> => {
-      try {
-        const res = await work;
-        return Array.isArray(res?.items) ? res.items : [];
-      } catch (error) {
-        if (error instanceof CloudflareError && !firstCfError) {
-          firstCfError = error;
-        }
-        return [];
-      }
-    };
-
-    const [hotItems, latestItems, popularItems] = await Promise.all([
-      captureShelf(this.api.fetchHotUpdates(1, prefs)),
-      captureShelf(this.api.fetchLatestUpdates(1, prefs)),
-      captureShelf(
-        this.api.fetchExplore(
-          {
-            mode: "popular",
-            sortBy: "Popularity",
-            sortAscending: false,
-            page: 1,
-            limit: 24,
-          },
-          prefs
-        )
+    const settled = await Promise.allSettled([
+      this.api.fetchHotUpdates(1, prefs),
+      this.api.fetchLatestUpdates(1, prefs),
+      this.api.fetchExplore(
+        {
+          mode: "most_subscribed",
+          sortBy: "Subscribers",
+          sortAscending: false,
+          page: 1,
+          limit: 24,
+        },
+        prefs
+      ),
+      this.api.fetchExplore(
+        {
+          mode: "popular",
+          sortBy: "Popularity",
+          sortAscending: false,
+          page: 1,
+          limit: 24,
+        },
+        prefs
+      ),
+      this.api.fetchExplore(
+        {
+          mode: "recently_added",
+          sortBy: "Recently Added",
+          sortAscending: false,
+          page: 1,
+          limit: 24,
+        },
+        prefs
       ),
     ]);
+
+    const extractItems = (
+      result: PromiseSettledResult<PagedItemList>
+    ): Item[] => {
+      if (result.status === "fulfilled" && Array.isArray(result.value?.items)) {
+        return sanitizeShelfItems(result.value.items, 24);
+      }
+      return [];
+    };
 
     const candidateSections: ItemPageSection[] = [
       {
@@ -322,7 +378,7 @@ export default class Target
         title: "Hot Updates",
         subtitle: "Trending and active releases on WeebCentral",
         style: PageSectionStyle.BANNER,
-        items: hotItems,
+        items: extractItems(settled[0]),
         destination: HOT_UPDATES_DESTINATION,
       },
       {
@@ -330,16 +386,32 @@ export default class Target
         title: "Latest Updates",
         subtitle: "Recently updated manga, manhwa, and manhua chapters",
         style: PageSectionStyle.DEFAULT,
-        items: latestItems,
+        items: extractItems(settled[1]),
         destination: LATEST_UPDATES_DESTINATION,
+      },
+      {
+        id: HOME_SECTION_KEYS.MOST_SUBSCRIBED,
+        title: "Most Subscribed",
+        subtitle: "Top followed titles across WeebCentral",
+        style: PageSectionStyle.DEFAULT,
+        items: extractItems(settled[2]),
+        destination: MOST_SUBSCRIBED_DESTINATION,
       },
       {
         id: HOME_SECTION_KEYS.POPULAR,
         title: "Popular Series",
         subtitle: "Most popular titles across WeebCentral",
         style: PageSectionStyle.DEFAULT,
-        items: popularItems,
+        items: extractItems(settled[3]),
         destination: POPULAR_DESTINATION,
+      },
+      {
+        id: HOME_SECTION_KEYS.RECENTLY_ADDED,
+        title: "Recently Added",
+        subtitle: "Newest series added to WeebCentral",
+        style: PageSectionStyle.DEFAULT,
+        items: extractItems(settled[4]),
+        destination: RECENTLY_ADDED_DESTINATION,
       },
     ];
 
@@ -347,8 +419,13 @@ export default class Target
       (sec) => Array.isArray(sec.items) && sec.items.length > 0
     );
 
-    if (sections.length === 0 && firstCfError) {
-      throw firstCfError;
+    if (sections.length === 0) {
+      for (let i = 0; i < settled.length; i++) {
+        const res = settled[i]!;
+        if (res.status === "rejected" && res.reason instanceof CloudflareError) {
+          throw res.reason;
+        }
+      }
     }
 
     return {
@@ -368,7 +445,7 @@ export default class Target
       sortAscending: config?.defaultSortAscending,
       page: 1,
     });
-    return res.items;
+    return sanitizeShelfItems(res.items, 24);
   }
 
   // =========================================================================
@@ -472,7 +549,7 @@ export default class Target
   }
 }
 
-Target.info.version = 1.0;
+Target.info.version = SOURCE_VERSION;
 
 export {
   extractChapterId,
