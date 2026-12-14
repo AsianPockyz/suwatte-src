@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Suwatte Source Repository — browse available sources and add the source list to Suwatte on iOS and iPadOS.">
-  <title>Suwatte Source Repository</title>
+  <meta name="description" content="Suwatte Sources — a multi-source Suwatte repository for manga, manhwa, manhua, web novels, and galleries on iOS and iPadOS.">
+  <title>Suwatte Sources</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -115,16 +115,32 @@
 
     .hero-subtitle {
       margin: 0;
-      max-width: 640px;
+      max-width: 680px;
       color: var(--text-secondary);
       font-size: 0.98rem;
+    }
+
+    .hero-install-note {
+      margin-top: 16px;
+      padding: 11px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      max-width: 680px;
+    }
+
+    .hero-install-note strong {
+      color: var(--text);
+      font-weight: 600;
     }
 
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin-top: 24px;
+      margin-top: 22px;
     }
 
     .btn {
@@ -172,12 +188,6 @@
       transform: translateY(-1px);
     }
 
-    .btn-secondary.is-copied {
-      background: var(--success-bg);
-      border-color: var(--success-border);
-      color: #86efac;
-    }
-
     .btn-sm {
       padding: 8px 13px;
       font-size: 0.84rem;
@@ -190,60 +200,54 @@
       flex-shrink: 0;
     }
 
-    /* Manifest URL bar + Instructions */
-    .hero-meta-grid {
+    /* Live Catalog Summary Strip */
+    .summary-strip {
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      gap: 14px;
-      margin-top: 24px;
-      padding-top: 22px;
-      border-top: 1px solid var(--border);
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
     }
 
-    .meta-panel {
-      background: var(--bg-subtle);
+    .summary-item {
+      background: var(--bg-elevated);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
     }
 
-    .meta-panel-label {
-      font-size: 0.74rem;
+    .summary-label {
+      font-size: 0.72rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
-      margin-bottom: 6px;
     }
 
-    .manifest-url {
-      display: block;
-      font-family: var(--font-mono);
+    .summary-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .summary-hint {
       font-size: 0.82rem;
-      color: #cbd5e1;
-      word-break: break-all;
-      user-select: all;
-    }
-
-    .install-steps {
-      margin: 0;
-      padding-left: 18px;
+      line-height: 1.4;
       color: var(--text-secondary);
-      font-size: 0.85rem;
     }
 
-    .install-steps li + li {
-      margin-top: 4px;
-    }
-
-    .install-steps strong {
+    .summary-hint strong {
       color: var(--text);
       font-weight: 600;
     }
 
     /* Catalog Section */
     .catalog-section {
-      margin-top: 34px;
+      margin-top: 30px;
     }
 
     .section-header {
@@ -278,11 +282,6 @@
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 2px 10px;
-    }
-
-    .catalog-updated {
-      font-size: 0.82rem;
-      color: var(--text-muted);
     }
 
     /* Grid */
@@ -582,18 +581,6 @@
       text-decoration: underline;
     }
 
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
     @media (max-width: 720px) {
       .container {
         padding: 20px 14px 48px;
@@ -601,10 +588,6 @@
 
       .hero {
         padding: 24px 18px 20px;
-      }
-
-      .hero-meta-grid {
-        grid-template-columns: 1fr;
       }
 
       .hero-actions .btn {
@@ -631,10 +614,13 @@
         <span class="hero-eyebrow-dot" aria-hidden="true"></span>
         Suwatte Source List
       </div>
-      <h1 id="repo-title" class="hero-title">Suwatte Source Repository</h1>
+      <h1 id="repo-title" class="hero-title">Suwatte Sources</h1>
       <p class="hero-subtitle">
-        Browse the sources in this catalog and add the repository to Suwatte on iOS or iPadOS with one tap.
+        A curated multi-source Suwatte repository covering manga, manhwa, manhua, web novels, and galleries depending on the source. Install the full source list with one tap on iOS or iPadOS.
       </p>
+      <div class="hero-install-note">
+        <strong>iOS / iPadOS setup:</strong> Tap <strong>Add Source List to Suwatte</strong> below, or add this repository inside Suwatte under <strong>Settings &rarr; Sources &rarr; Source Lists</strong>.
+      </div>
 
       <div class="hero-actions">
         <a
@@ -646,30 +632,40 @@
           </svg>
           Add Source List to Suwatte
         </a>
-        <button id="copy-url-btn" class="btn btn-secondary" type="button">
-          <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        <a
+          class="btn btn-secondary"
+          href="https://github.com/asianpockyz/suwatte-src"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"></path>
           </svg>
-          <span id="copy-btn-label">Copy Manifest URL</span>
-        </button>
+          View on GitHub
+        </a>
       </div>
-
-      <div class="hero-meta-grid">
-        <div class="meta-panel">
-          <div class="meta-panel-label">Manifest URL</div>
-          <code id="manifest-url-text" class="manifest-url">https://asianpockyz.github.io/suwatte-src/sources.json</code>
-        </div>
-        <div class="meta-panel">
-          <div class="meta-panel-label">Manual Setup (iOS / iPadOS)</div>
-          <ol class="install-steps">
-            <li>Open <strong>Suwatte</strong> and go to <strong>Settings &rarr; Sources &rarr; Source Lists</strong>.</li>
-            <li>Tap <strong>Add Source List</strong> and paste the manifest URL above.</li>
-          </ol>
-        </div>
-      </div>
-      <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
     </header>
+
+    <section class="summary-strip" aria-label="Live Catalog Summary">
+      <div class="summary-item">
+        <div class="summary-label">Total Sources</div>
+        <div id="summary-total-sources" class="summary-value">Loading…</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Catalog Schema</div>
+        <div id="summary-catalog-version" class="summary-value">Loading…</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Last Updated</div>
+        <div id="summary-last-updated" class="summary-value">Loading…</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Quick Install Hint</div>
+        <div class="summary-hint">
+          Manage in <strong>Settings &rarr; Sources &rarr; Source Lists</strong>, then <strong>Pull down</strong> in Source Lists to check for updates.
+        </div>
+      </div>
+    </section>
 
     <section class="catalog-section" aria-labelledby="catalog-heading">
       <div class="section-header">
@@ -677,7 +673,6 @@
           <h2 id="catalog-heading" class="section-title">Available Sources</h2>
           <span id="source-count" class="count-pill" hidden></span>
         </div>
-        <span id="catalog-updated" class="catalog-updated" hidden></span>
       </div>
 
       <div id="catalog-root" aria-live="polite">
@@ -726,7 +721,7 @@
     </section>
 
     <footer class="page-footer">
-      <span>Powered by Suwatte Catalog v2</span>
+      <span>Suwatte Sources</span>
       <a href="./sources.json">View raw sources.json</a>
     </footer>
   </main>
@@ -735,81 +730,51 @@
     (function () {
       "use strict";
 
-      const MANIFEST_URL = "https://asianpockyz.github.io/suwatte-src/sources.json";
       const DEEP_LINK_URL =
         "suwatte://add-source-list?url=https%3A%2F%2Fasianpockyz.github.io%2Fsuwatte-src%2Fsources.json";
-      const FALLBACK_TITLE = "Suwatte Source Repository";
+      const DEFAULT_TITLE = "Suwatte Sources";
       const SOURCE_SUMMARIES = {
         "org.imhentai":
           "Single-source native IMHentai browser (v2.0) with in-app Language Selector, /advsearch/ tag exclusions, and 1-pass CDN reader.",
       };
 
       const repoTitleEl = document.getElementById("repo-title");
-      const copyBtn = document.getElementById("copy-url-btn");
-      const copyBtnLabel = document.getElementById("copy-btn-label");
-      const copyStatus = document.getElementById("copy-status");
+      const summaryTotalEl = document.getElementById("summary-total-sources");
+      const summaryVersionEl = document.getElementById("summary-catalog-version");
+      const summaryUpdatedEl = document.getElementById("summary-last-updated");
       const catalogRoot = document.getElementById("catalog-root");
       const sourceCountEl = document.getElementById("source-count");
-      const catalogUpdatedEl = document.getElementById("catalog-updated");
 
-      let copyResetTimer = null;
-
-      function setCopyFeedback(success) {
-        if (copyResetTimer) {
-          clearTimeout(copyResetTimer);
+      function resolveRepoTitle(rawListName) {
+        if (typeof rawListName !== "string") {
+          return DEFAULT_TITLE;
         }
-        if (success) {
-          copyBtn.classList.add("is-copied");
-          copyBtnLabel.textContent = "Copied Manifest URL";
-          copyStatus.textContent = "Manifest URL copied to clipboard.";
-        } else {
-          copyBtn.classList.remove("is-copied");
-          copyBtnLabel.textContent = "Copy Failed";
-          copyStatus.textContent = "Could not copy automatically. Please copy the manifest URL manually.";
+        const trimmed = rawListName.trim();
+        if (!trimmed || trimmed.toLowerCase() === "atsumaru source") {
+          return DEFAULT_TITLE;
         }
-        copyResetTimer = setTimeout(function () {
-          copyBtn.classList.remove("is-copied");
-          copyBtnLabel.textContent = "Copy Manifest URL";
-          copyStatus.textContent = "";
-        }, 2200);
+        return trimmed;
       }
 
-      function copyWithFallback(text) {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          return navigator.clipboard.writeText(text).then(
-            function () {
-              return true;
-            },
-            function () {
-              return fallbackExecCommandCopy(text);
-            }
-          );
+      function formatGeneratedAt(rawDate) {
+        if (typeof rawDate !== "string" || !rawDate.trim()) {
+          return null;
         }
-        return Promise.resolve(fallbackExecCommandCopy(text));
-      }
-
-      function fallbackExecCommandCopy(text) {
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.top = "-9999px";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        let copied = false;
-        try {
-          copied = document.execCommand("copy");
-        } catch (err) {
-          copied = false;
+        const parsedDate = new Date(rawDate);
+        if (Number.isNaN(parsedDate.getTime())) {
+          return null;
         }
-        document.body.removeChild(textarea);
-        return copied;
+        return {
+          display: parsedDate.toLocaleString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          iso: parsedDate.toISOString(),
+        };
       }
-
-      copyBtn.addEventListener("click", function () {
-        copyWithFallback(MANIFEST_URL).then(setCopyFeedback);
-      });
 
       function sanitizeHttpUrl(raw) {
         if (typeof raw !== "string" || !raw.trim()) return null;
@@ -835,13 +800,13 @@
 
       function getRatingMeta(rating) {
         if (rating === 0 || rating === "0") {
-          return { label: "Safe", className: "badge-safe" };
+          return { label: "Everyone", className: "badge-safe" };
         }
         if (rating === 1 || rating === "1") {
-          return { label: "Mature", className: "badge-mature" };
+          return { label: "Suggestive", className: "badge-mature" };
         }
         if (rating === 2 || rating === "2") {
-          return { label: "NSFW", className: "badge-nsfw" };
+          return { label: "Adult", className: "badge-nsfw" };
         }
         return null;
       }
@@ -1081,8 +1046,8 @@
 
         const body = document.createElement("p");
         body.textContent = isFileProtocol
-          ? "Browsers block fetching ./sources.json when opening this page directly from disk (file://). Open the GitHub Pages URL or serve the folder over HTTP to preview the catalog—you can still copy the manifest URL or add the list to Suwatte above."
-          : "Could not fetch the source catalog right now. You can retry below, or still use the Add Source List and Copy Manifest URL buttons above.";
+          ? "Browsers block fetching ./sources.json when opening this page directly from disk (file://). Open the GitHub Pages URL or serve the folder over HTTP to preview the catalog—you can still use the Add Source List to Suwatte button above."
+          : "Could not fetch the source catalog right now. You can retry below, or still use the Add Source List to Suwatte button above.";
 
         const actions = document.createElement("div");
         actions.className = "state-actions";
@@ -1101,6 +1066,11 @@
       }
 
       function loadCatalog() {
+        summaryTotalEl.textContent = "Loading…";
+        summaryVersionEl.textContent = "Loading…";
+        summaryUpdatedEl.textContent = "Loading…";
+        summaryUpdatedEl.removeAttribute("title");
+
         fetch("./sources.json", { cache: "no-store" })
           .then(function (response) {
             if (!response.ok) {
@@ -1109,31 +1079,34 @@
             return response.json();
           })
           .then(function (data) {
-            const listName =
-              data && typeof data.listName === "string" && data.listName.trim()
-                ? data.listName.trim()
-                : FALLBACK_TITLE;
-            repoTitleEl.textContent = listName;
-            document.title = listName + " — Suwatte";
-
-            if (data && typeof data.generatedAt === "string") {
-              const parsedDate = new Date(data.generatedAt);
-              if (!Number.isNaN(parsedDate.getTime())) {
-                catalogUpdatedEl.textContent =
-                  "Updated " +
-                  parsedDate.toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  });
-                catalogUpdatedEl.hidden = false;
-              }
-            }
+            const title = resolveRepoTitle(data && data.listName);
+            repoTitleEl.textContent = title;
+            document.title = title;
 
             const sources = data && Array.isArray(data.sources) ? data.sources : [];
+            const countText =
+              sources.length === 1 ? "1 Source" : sources.length + " Sources";
+            summaryTotalEl.textContent = countText;
             sourceCountEl.textContent =
               sources.length === 1 ? "1 source" : sources.length + " sources";
             sourceCountEl.hidden = false;
+
+            const hasCatalogVersion =
+              data &&
+              (typeof data.catalogVersion === "number" ||
+                typeof data.catalogVersion === "string") &&
+              String(data.catalogVersion).trim().length > 0;
+            summaryVersionEl.textContent = hasCatalogVersion
+              ? "Catalog v" + String(data.catalogVersion).trim()
+              : "Catalog";
+
+            const formattedDate = formatGeneratedAt(data && data.generatedAt);
+            if (formattedDate) {
+              summaryUpdatedEl.textContent = formattedDate.display;
+              summaryUpdatedEl.title = formattedDate.iso;
+            } else {
+              summaryUpdatedEl.textContent = "Not specified";
+            }
 
             if (sources.length === 0) {
               renderEmptyState();
@@ -1155,6 +1128,9 @@
             catalogRoot.appendChild(grid);
           })
           .catch(function () {
+            summaryTotalEl.textContent = "Unavailable";
+            summaryVersionEl.textContent = "Unavailable";
+            summaryUpdatedEl.textContent = "Offline / Unavailable";
             renderErrorState(window.location.protocol === "file:");
           });
       }
