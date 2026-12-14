@@ -2,7 +2,7 @@
 
 ## 1. Purpose & Handoff Protocol
 
-This file is the shared, authoritative operational guide for any AI coding agent (AntiGravity, Claude Code, GPT Codex, etc.) or human collaborator working on `suwatte-src` across machines (e.g., MacBook and desktop PC) and fresh sessions.
+This file is the shared, authoritative operational guide for any AI coding agent (AntiGravity, Claude Code, GPT Codex, etc.) or human collaborator working on `suwatte-src` across machines and fresh sessions.
 
 - **Read Before Acting:** Inspect `AGENTS.md` and read the relevant files on disk before making assumptions or editing code. Never rely on stale memory across sessions.
 - **Avoid Collaborator/Agent Collisions:** Check `git status` and `git log -n 5 --oneline` before editing so you do not overwrite or conflict with recent commits or in-flight work.
@@ -29,7 +29,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 - `sources/` — Tracked compiled `.stt` bundles served by GitHub Pages.
 - `sources.json` — Tracked root catalog v2 manifest served by GitHub Pages.
 - `assets/` — Tracked source icons (`Atsu.png`, `imhentai.png`, `mangadot.png`, `novelfull.png`, `weebcentral.png`).
-- `index.html` & `.nojekyll` — GitHub Pages landing page (iOS deep-link `suwatte://add-source-list?url=https://asianpockyz.github.io/suwatte-src/sources.json`) and Jekyll bypass marker.
+- `index.html` & `.nojekyll` — GitHub Pages landing page (iOS `suwatte://add-source-list?url=<manifest-url>` deep-link derived from `./sources.json`) and Jekyll bypass marker.
 - `test-jsc.mjs`, `test-qa-imhentai.mjs`, `test-qa-novelfull.mjs` — Isolated `node:vm` test harnesses validating compiled `.stt` bundles against `@suwatte/toolchain` schemas.
 - `dist/` & `__temp__/` — Gitignored build output and temporary scratch directories (see `.gitignore`).
 
@@ -66,7 +66,7 @@ This file is the shared, authoritative operational guide for any AI coding agent
 
 ### Two-Stage Build & GitHub Pages Delivery
 
-GitHub Pages serves directly from the repository root (`https://asianpockyz.github.io/suwatte-src/`), reading root `sources.json`, `sources/*.stt`, `assets/*.png`, `index.html`, and `.nojekyll`.
+GitHub Pages serves directly from the repository root, reading root `sources.json`, `sources/*.stt`, `assets/*.png`, `index.html`, and `.nojekyll`.
 
 Running `npm run build` executes two stages:
 1. **`suwatte build`:** Compiles each `src/sources/<id>/` runner into gitignored `dist/sources/<id>.stt` and generates `dist/sources.json` (alongside `dist/catalog.js`, `dist/index.html`, `dist/main.css`).
@@ -122,7 +122,7 @@ Running `npm run build` executes two stages:
 
 ### Verification Commands
 
-Run these from the repository root (`/Users/kevin/Documents/GitHub/suwatte-src` or equivalent workspace root):
+Run these from the repository root:
 
 ```bash
 # 1. Strict TypeScript check across src/**/*.ts (safe, read-only)
